@@ -185,8 +185,9 @@ Local Ollama runs on your laptop and is not automatically available inside Railw
 ### Frontend on Vercel
 
 1. Import the same GitHub repository in Vercel.
-2. Set the Vercel project root directory to `frontend`.
-3. Add this environment variable:
+2. Open **Settings → Build and Deployment → Root Directory**.
+3. Change `./` to `frontend` and click **Save**. This step is required for this monorepo.
+4. Add this environment variable:
 
 ```env
 NEXT_PUBLIC_API_URL=https://your-railway-backend-url.up.railway.app
