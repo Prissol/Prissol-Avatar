@@ -1,0 +1,343 @@
+{
+  "categories": [
+    {
+      "id": "pizzas",
+      "name": "Pizzas",
+      "items": [
+        {
+          "id": "chicken-tikka-pizza",
+          "name": "Chicken Tikka Pizza",
+          "description": "Tandoori chicken, onions, green peppers & mozzarella on our signature crust",
+          "price": 1899,
+          "image": "/images/chicken-tikka-pizza.jpg",
+          "category": "pizzas",
+          "sales_count": 285,
+          "tags": [
+            "spicy",
+            "chicken",
+            "popular"
+          ]
+        },
+        {
+          "id": "pepperoni-pizza",
+          "name": "Pepperoni Pizza",
+          "description": "Classic pepperoni with extra mozzarella and our rich tomato sauce",
+          "price": 1699,
+          "image": "/images/pepperoni-pizza.jpg",
+          "category": "pizzas",
+          "sales_count": 320,
+          "tags": [
+            "cheesy",
+            "classic",
+            "bestseller"
+          ]
+        },
+        {
+          "id": "fajita-pizza",
+          "name": "Fajita Pizza",
+          "description": "Grilled chicken, fajita peppers, onions & a blend of Mexican cheeses",
+          "price": 1799,
+          "image": "/images/fajita-pizza.jpg",
+          "category": "pizzas",
+          "sales_count": 195,
+          "tags": [
+            "spicy",
+            "chicken"
+          ]
+        },
+        {
+          "id": "bbq-chicken-pizza",
+          "name": "BBQ Chicken Pizza",
+          "description": "Smoky BBQ sauce, grilled chicken, red onions & cheddar cheese",
+          "price": 1849,
+          "image": "/images/bbq-chicken-pizza.jpg",
+          "category": "pizzas",
+          "sales_count": 240,
+          "tags": [
+            "smoky",
+            "chicken",
+            "bbq"
+          ]
+        },
+        {
+          "id": "margherita-pizza",
+          "name": "Margherita Pizza",
+          "description": "Fresh mozzarella, basil & vine-ripened tomatoes on a thin crust",
+          "price": 1499,
+          "image": "/images/margherita-pizza.jpg",
+          "category": "pizzas",
+          "sales_count": 210,
+          "tags": [
+            "vegetarian",
+            "classic",
+            "cheesy"
+          ]
+        },
+        {
+          "id": "veggie-supreme-pizza",
+          "name": "Veggie Supreme Pizza",
+          "description": "Bell peppers, mushrooms, olives, onions & sweet corn on a golden crust",
+          "price": 1599,
+          "image": "/images/veggie-supreme-pizza.jpg",
+          "category": "pizzas",
+          "sales_count": 175,
+          "tags": [
+            "vegetarian",
+            "healthy"
+          ]
+        },
+        {
+          "id": "hawaiian-pizza",
+          "name": "Hawaiian Pizza",
+          "description": "Ham, pineapple, mozzarella & a touch of sweet tomato sauce",
+          "price": 1749,
+          "image": "/images/hawaiian-pizza.jpg",
+          "category": "pizzas",
+          "sales_count": 160,
+          "tags": [
+            "sweet",
+            "ham"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sides",
+      "name": "Sides",
+      "items": [
+        {
+          "id": "garlic-bread",
+          "name": "Garlic Bread",
+          "description": "Freshly baked bread brushed with garlic butter and herbs",
+          "price": 449,
+          "image": "/images/garlic-bread.jpg",
+          "category": "sides",
+          "sales_count": 310,
+          "tags": [
+            "crispy",
+            "bestseller"
+          ]
+        },
+        {
+          "id": "chicken-wings",
+          "name": "Chicken Wings",
+          "description": "8 crispy wings tossed in your choice of BBQ or hot sauce",
+          "price": 699,
+          "image": "/images/chicken-wings.jpg",
+          "category": "sides",
+          "sales_count": 275,
+          "tags": [
+            "spicy",
+            "crispy",
+            "chicken"
+          ]
+        },
+        {
+          "id": "loaded-fries",
+          "name": "Loaded Fries",
+          "description": "Golden fries topped with cheese, bacon bits & ranch drizzle",
+          "price": 549,
+          "image": "/images/loaded-fries.jpg",
+          "category": "sides",
+          "sales_count": 220,
+          "tags": [
+            "cheesy",
+            "crispy"
+          ]
+        },
+        {
+          "id": "mozzarella-sticks",
+          "name": "Mozzarella Sticks",
+          "description": "6 golden-fried mozzarella sticks with marinara dipping sauce",
+          "price": 549,
+          "image": "/images/mozzarella-sticks.jpg",
+          "category": "sides",
+          "sales_count": 245,
+          "tags": [
+            "cheesy",
+            "crispy"
+          ]
+        },
+        {
+          "id": "onion-rings",
+          "name": "Onion Rings",
+          "description": "Crispy beer-battered onion rings with chipotle mayo",
+          "price": 399,
+          "image": "/images/onion-rings.jpg",
+          "category": "sides",
+          "sales_count": 180,
+          "tags": [
+            "crispy"
+          ]
+        },
+        {
+          "id": "caesar-salad",
+          "name": "Caesar Salad",
+          "description": "Crisp romaine, parmesan, croutons & creamy Caesar dressing",
+          "price": 499,
+          "image": "/images/caesar-salad.jpg",
+          "category": "sides",
+          "sales_count": 140,
+          "tags": [
+            "healthy",
+            "fresh"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "drinks",
+      "name": "Drinks",
+      "items": [
+        {
+          "id": "coke",
+          "name": "Coke",
+          "description": "Chilled Coca-Cola 500ml bottle",
+          "price": 199,
+          "image": "/images/coke.jpg",
+          "category": "drinks",
+          "sales_count": 410,
+          "tags": [
+            "cold",
+            "bestseller"
+          ]
+        },
+        {
+          "id": "sprite",
+          "name": "Sprite",
+          "description": "Refreshing Sprite 500ml bottle",
+          "price": 199,
+          "image": "/images/drinks-sprite.jpg",
+          "category": "drinks",
+          "sales_count": 260,
+          "tags": [
+            "cold"
+          ]
+        },
+        {
+          "id": "mineral-water",
+          "name": "Mineral Water",
+          "description": "Pure still mineral water 500ml",
+          "price": 149,
+          "image": "/images/mineral-water.jpg",
+          "category": "drinks",
+          "sales_count": 150,
+          "tags": [
+            "cold",
+            "healthy"
+          ]
+        },
+        {
+          "id": "fanta",
+          "name": "Fanta Orange",
+          "description": "Bold orange Fanta 500ml bottle",
+          "price": 199,
+          "image": "/images/fanta.jpg",
+          "category": "drinks",
+          "sales_count": 195,
+          "tags": [
+            "cold"
+          ]
+        },
+        {
+          "id": "iced-tea",
+          "name": "Iced Tea",
+          "description": "Freshly brewed peach iced tea 500ml",
+          "price": 249,
+          "image": "/images/drinks-iced-tea.jpg",
+          "category": "drinks",
+          "sales_count": 170,
+          "tags": [
+            "cold",
+            "refreshing"
+          ]
+        },
+        {
+          "id": "milkshake",
+          "name": "Chocolate Milkshake",
+          "description": "Thick and creamy chocolate milkshake 400ml",
+          "price": 449,
+          "image": "/images/drinks-chocolate-milkshake.jpg",
+          "category": "drinks",
+          "sales_count": 230,
+          "tags": [
+            "sweet",
+            "cold"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "desserts",
+      "name": "Desserts",
+      "items": [
+        {
+          "id": "chocolate-lava-cake",
+          "name": "Chocolate Lava Cake",
+          "description": "Warm chocolate cake with a molten center, served with vanilla ice cream",
+          "price": 599,
+          "image": "/images/chocolate-lava-cake.jpg",
+          "category": "desserts",
+          "sales_count": 290,
+          "tags": [
+            "sweet",
+            "chocolate",
+            "bestseller"
+          ]
+        },
+        {
+          "id": "brownie",
+          "name": "Brownie",
+          "description": "Rich fudge brownie with chocolate chips",
+          "price": 399,
+          "image": "/images/brownie.jpg",
+          "category": "desserts",
+          "sales_count": 185,
+          "tags": [
+            "sweet",
+            "chocolate"
+          ]
+        },
+        {
+          "id": "ice-cream-sundae",
+          "name": "Ice Cream Sundae",
+          "description": "Vanilla ice cream topped with hot fudge, nuts & a cherry",
+          "price": 499,
+          "image": "/images/ice-cream-sundae.jpg",
+          "category": "desserts",
+          "sales_count": 210,
+          "tags": [
+            "sweet",
+            "cold"
+          ]
+        },
+        {
+          "id": "cheesecake",
+          "name": "New York Cheesecake",
+          "description": "Creamy classic cheesecake with a graham cracker crust",
+          "price": 549,
+          "image": "/images/cheesecake.jpg",
+          "category": "desserts",
+          "sales_count": 175,
+          "tags": [
+            "sweet",
+            "creamy"
+          ]
+        },
+        {
+          "id": "cookie-dough",
+          "name": "Cookie Dough Bites",
+          "description": "Warm chocolate chip cookie dough bites with vanilla drizzle",
+          "price": 449,
+          "image": "/images/cookie-dough.jpg",
+          "category": "desserts",
+          "sales_count": 155,
+          "tags": [
+            "sweet",
+            "chocolate"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,251 @@
+@import "tailwindcss";
+
+:root {
+  --domino-red: #e31837;
+  --domino-red-dark: #c41230;
+  --domino-red-glow: rgba(227, 24, 55, 0.55);
+  --domino-blue: #006491;
+  --domino-blue-light: #0ea5e9;
+  --domino-blue-dark: #0d4369;
+  --domino-blue-glow: rgba(0, 100, 145, 0.5);
+  --jarvis-bg: #050508;
+  --jarvis-panel: #0a0a12;
+  --jarvis-border: rgba(0, 100, 145, 0.35);
+  --background: #050508;
+  --foreground: #f1f5f9;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-domino-red: #e31837;
+  --color-domino-red-dark: #c41230;
+  --color-domino-blue: #006491;
+  --color-domino-blue-dark: #0d4369;
+  --color-domino-bg: #050508;
+  --color-jarvis-panel: #0a0a12;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-display: var(--font-orbitron), var(--font-jakarta), system-ui, sans-serif;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--jarvis-bg);
+  color: var(--foreground);
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+  overscroll-behavior: none;
+  letter-spacing: -0.011em;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Subtle grid overlay */
+.jarvis-grid {
+  background-image:
+    linear-gradient(rgba(0, 100, 145, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 100, 145, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Glowing panel border */
+.jarvis-panel {
+  background: linear-gradient(145deg, rgba(10, 10, 18, 0.95), rgba(5, 5, 8, 0.98));
+  border: 1px solid rgba(0, 100, 145, 0.25);
+  box-shadow:
+    0 0 0 1px rgba(227, 24, 55, 0.08),
+    0 20px 60px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.jarvis-panel-glow {
+  box-shadow:
+    0 0 30px rgba(0, 100, 145, 0.15),
+    0 0 60px rgba(227, 24, 55, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.text-glow-blue {
+  text-shadow: 0 0 20px rgba(14, 165, 233, 0.6);
+}
+
+.text-glow-red {
+  text-shadow: 0 0 20px rgba(227, 24, 55, 0.6);
+}
+
+/* Scrollbar — dark */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 100, 145, 0.4);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(227, 24, 55, 0.5);
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* HUD ring rotation */
+@keyframes hud-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes hud-spin-reverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes hud-pulse {
+  0%, 100% { opacity: 0.4; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.02); }
+}
+@keyframes scan-line {
+  0% { transform: translateY(-100%); opacity: 0; }
+  50% { opacity: 0.6; }
+  100% { transform: translateY(100%); opacity: 0; }
+}
+@keyframes shine {
+  0% { transform: translateX(-150%) skewX(-20deg); }
+  60%, 100% { transform: translateX(250%) skewX(-20deg); }
+}
+.animate-shine {
+  animation: shine 2.8s ease-in-out infinite;
+}
+.animate-hud-spin {
+  animation: hud-spin 12s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.animate-hud-spin-reverse {
+  animation: hud-spin-reverse 8s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.animate-hud-pulse {
+  animation: hud-pulse 2s ease-in-out infinite;
+}
+
+/* Stock HUD video — black bg blends into dark kiosk UI */
+.jarvis-hud-video {
+  mix-blend-mode: screen;
+  object-position: center;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes zoom-in-95 {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes slide-in-from-top {
+  from { transform: translate(-50%, -48%); }
+  to { transform: translate(-50%, -50%); }
+}
+.animate-in { animation-duration: 300ms; animation-fill-mode: both; }
+.fade-in-0 { animation-name: fade-in; }
+.zoom-in-95 { animation-name: zoom-in-95; }
+.slide-in-from-top-\[2\%\] { animation-name: slide-in-from-top; }
+.fade-out-0 { animation-name: fade-in; animation-direction: reverse; }
+.zoom-out-95 { animation-name: zoom-in-95; animation-direction: reverse; }
+.slide-out-to-top-\[2\%\] { animation-name: slide-in-from-top; animation-direction: reverse; }
+
+/* Mobile safe areas + global kiosk layout tokens */
+:root {
+  --kiosk-orb-size: clamp(7.5rem, 34vmin, 16.25rem);
+  --kiosk-page-x: clamp(0.625rem, 3.5vw, 1.25rem);
+  --kiosk-nav-height: 3.5rem;
+  --kiosk-header-height: 3.5rem;
+  --kiosk-touch-min: 2.75rem;
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  :root {
+    --kiosk-orb-size: clamp(8.5rem, 28vmin, 14rem);
+    --kiosk-page-x: clamp(1rem, 4vw, 1.5rem);
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --kiosk-orb-size: 16.25rem;
+    --kiosk-header-height: 4.5rem;
+  }
+}
+
+/* Small phones (SE, narrow Android) */
+@media (max-width: 374px) {
+  :root {
+    --kiosk-orb-size: clamp(6.5rem, 38vw, 9rem);
+    --kiosk-page-x: 0.625rem;
+  }
+}
+
+/* Landscape phones / short viewports */
+@media (max-height: 32rem) and (max-width: 1023px) {
+  :root {
+    --kiosk-orb-size: clamp(5rem, 22vmin, 7.5rem);
+  }
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+}
+
+.kiosk-shell {
+  min-height: 100dvh;
+  min-height: 100svh;
+}
+
+.kiosk-orb-size {
+  width: var(--kiosk-orb-size);
+  height: var(--kiosk-orb-size);
+  flex-shrink: 0;
+}
+
+.kiosk-jarvis-hud {
+  max-height: min(42vh, 22rem);
+}
+
+@media (min-width: 1024px) {
+  .kiosk-jarvis-hud {
+    max-height: none;
+  }
+}
+
+@media (max-height: 32rem) and (max-width: 1023px) {
+  .kiosk-jarvis-hud {
+    max-height: min(36vh, 10rem);
+  }
+}
+
+/* Minimum touch targets (iOS HIG / Material) */
+.kiosk-touch {
+  min-height: var(--kiosk-touch-min);
+  min-width: var(--kiosk-touch-min);
+  touch-action: manipulation;
+}
+
+.kiosk-nav-btn {
+  min-height: calc(var(--kiosk-nav-height) + env(safe-area-inset-bottom, 0px) * 0.25);
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}

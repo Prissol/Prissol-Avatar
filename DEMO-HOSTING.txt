@@ -1,0 +1,133 @@
+# Prissol Kiosk — Render + Vercel Demo Hosting
+# ==============================================
+
+## Overview
+
+  Frontend (Vercel)  →  https://your-app.vercel.app
+         ↓ API proxy (/api/*)
+  Backend (Render)   →  https://prissol-kiosk-api.onrender.com
+
+Both are FREE tier. Total time: ~20 minutes.
+
+
+## STEP 0 — Push code to GitHub (one-time)
+------------------------------------------
+
+1. Create a new repo on GitHub (e.g. prissol-kiosk) — keep it Private recommended
+
+2. In PowerShell, from project root:
+
+   cd "D:\Prissol\AI Projects\prissolavatar"
+   git init
+   git add .
+   git commit -m "Initial commit — Prissol Pizza AI Kiosk"
+   git branch -M main
+   git remote add origin https://github.com/YOUR_USERNAME/prissol-kiosk.git
+   git push -u origin main
+
+   IMPORTANT: backend/.env is gitignored — your API key will NOT be pushed.
+
+
+## STEP 1 — Deploy Backend on Render (~10 min)
+---------------------------------------------
+
+1. Go to https://render.com → Sign up (GitHub login easiest)
+
+2. Dashboard → New + → Blueprint
+
+3. Connect your GitHub repo → Render reads render.yaml automatically
+
+4. It creates: prissol-kiosk-api (Docker, free tier)
+
+5. When prompted, add secret env var:
+      OPENAI_API_KEY = sk-...your-key...   (optional — leave empty for rules-only mode)
+
+6. Click Apply / Deploy → wait ~5–8 minutes for first build
+
+7. When live, copy your backend URL:
+      https://prissol-kiosk-api.onrender.com
+
+8. Test in browser:
+      https://prissol-kiosk-api.onrender.com/health
+      → should show: {"status":"ok","llm_enabled":true,...}
+
+
+## STEP 2 — Deploy Frontend on Vercel (~5 min)
+-----------------------------------------------
+
+1. Go to https://vercel.com → Sign up (GitHub login)
+
+2. Add New → Project → Import your GitHub repo
+
+3. Configure:
+      Framework Preset:  Next.js
+      Root Directory:    frontend        ← click Edit, set to "frontend"
+      Build Command:     npm run build   (default)
+      Output Directory:  .next           (default)
+
+4. Environment Variables — ADD THIS (required):
+      Name:   NEXT_PUBLIC_API_URL
+      Value:  https://prissol-kiosk-api.onrender.com
+              ↑ your Render backend URL from Step 1 (no trailing slash)
+
+5. Click Deploy → wait ~2–3 minutes
+
+6. Your demo URL:
+      https://prissol-kiosk.vercel.app   (or similar auto-generated name)
+
+
+## STEP 3 — Share with client
+------------------------------
+
+Send the Vercel URL only:
+   https://your-app.vercel.app
+
+Client opens on phone/laptop → full kiosk works over HTTPS.
+Voice/mic works on HTTPS (Chrome/Safari recommended).
+
+
+## After deploy — updating the app
+-----------------------------------
+
+  Code change → git push to main
+  Render:  auto-redeploys backend
+  Vercel:  auto-redeploys frontend
+
+
+## Render free tier notes
+--------------------------
+
+  - Service sleeps after ~15 min with no traffic
+  - First request after sleep: ~30–60 sec cold start (normal for demo)
+  - Wake it up before client demo: open /health URL once
+
+
+## Troubleshooting
+-------------------
+
+  Menu not loading?
+    → Check NEXT_PUBLIC_API_URL on Vercel matches Render backend URL exactly
+    → Redeploy Vercel after changing env vars
+
+  CORS error?
+    → Render has CORS_ALLOW_ALL=true in render.yaml (already set)
+
+  OpenAI not working?
+    → Add OPENAI_API_KEY in Render dashboard → Environment → Save → redeploy
+    → Or leave empty — rules engine works without key
+
+  Build fails on Vercel?
+    → Confirm Root Directory = frontend (not repo root)
+
+
+## Env vars summary
+--------------------
+
+  Render (backend):
+    OPENAI_API_KEY   = sk-...        (optional)
+    OPENAI_MODEL     = gpt-4o-mini    (auto from render.yaml)
+    USE_LLM          = true           (auto from render.yaml)
+    CORS_ALLOW_ALL   = true           (auto from render.yaml)
+
+  Vercel (frontend):
+    NEXT_PUBLIC_API_URL = https://prissol-kiosk-api.onrender.com

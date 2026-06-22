@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: prissol-kiosk-api
+    runtime: docker
+    rootDir: backend
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: USE_LLM
+        value: "true"
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
+      - key: CORS_ALLOW_ALL
+        value: "true"
