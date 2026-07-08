@@ -7,7 +7,9 @@ import type {
   MenuResponse,
 } from "@/types";
 
-export const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8091";
+import { API_BASE } from "@/lib/backend-url";
+
+export { API_BASE };
 
 const DEFAULT_TIMEOUT_MS = 12_000;
 

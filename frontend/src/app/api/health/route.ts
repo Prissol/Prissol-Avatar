@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8091";
+import { getBackendUrl } from "@/lib/backend-url";
+
+const API_BASE = getBackendUrl();
 
 export async function GET() {
   try {
