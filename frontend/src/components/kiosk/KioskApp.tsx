@@ -5,9 +5,12 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bot, LayoutGrid, ShoppingCart } from "lucide-react";
 import { AIAssistant } from "@/components/kiosk/AIAssistant";
+import { KioskErrorBoundary } from "@/components/kiosk/KioskErrorBoundary";
 import { CartPanel } from "@/components/kiosk/CartPanel";
 import { CheckoutModal } from "@/components/kiosk/CheckoutModal";
 import { Header } from "@/components/kiosk/Header";
+import { PoweredByFooter } from "@/components/kiosk/PoweredByFooter";
+import { ThemeToggle } from "@/components/kiosk/ThemeToggle";
 import { MenuCategories } from "@/components/kiosk/MenuCategories";
 import { MenuItemRow } from "@/components/kiosk/MenuItemRow";
 import { Spinner } from "@/components/ui/spinner";
@@ -21,7 +24,7 @@ type MobileTab = "menu" | "jarvis" | "cart";
 
 export function KioskApp() {
   const router = useRouter();
-  const { items, addItem, removeItem, itemCount } = useCart();
+  const { items, addItem, removeItem, updateQuantity, itemCount } = useCart();
 
   const [categories, setCategories] = useState<MenuCategory[]>([]);
   const [activeCategory, setActiveCategory] = useState<CategoryId>("pizzas");
@@ -31,19 +34,70 @@ export function KioskApp() {
   const [modalOpen, setModalOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [menuError, setMenuError] = useState<string | null>(null);
+  const [menuReloadKey, setMenuReloadKey] = useState(0);
+  const [loadingHint, setLoadingHint] = useState<string | null>(null);
+  const menuLoadedRef = useRef(false);
   const isCompact = useCompactLayout();
 
+  const reloadMenu = useCallback(() => {
+    menuLoadedRef.current = false;
+    setMenuError(null);
+    setLoadingHint(null);
+    setIsMenuLoading(true);
+    setMenuReloadKey((key) => key + 1);
+  }, []);
+
   useEffect(() => {
+    let cancelled = false;
+    menuLoadedRef.current = false;
+
+    const hintTimer = window.setTimeout(() => {
+      if (!cancelled && !menuLoadedRef.current) {
+        setLoadingHint("Still loading... checking backend connection.");
+      }
+    }, 6000);
+
+    const hardTimer = window.setTimeout(() => {
+      if (cancelled || menuLoadedRef.current) return;
+      setMenuError(
+        "Menu load timed out. Click Retry, or restart with: npm run dev:clean"
+      );
+      setIsMenuLoading(false);
+      setLoadingHint(null);
+    }, 14000);
+
     fetchMenu()
       .then((data) => {
+        if (cancelled) return;
+        menuLoadedRef.current = true;
         setCategories(data.categories);
         if (data.categories.length > 0) {
           setActiveCategory(data.categories[0].id);
         }
+        setMenuError(null);
+        setLoadingHint(null);
       })
-      .catch(() => setMenuError("Unable to load menu. Please check the server."))
-      .finally(() => setIsMenuLoading(false));
-  }, []);
+      .catch((err) => {
+        if (cancelled) return;
+        const message =
+          err instanceof Error && err.name === "AbortError"
+            ? "Menu load timed out. Check that the backend is running."
+            : err instanceof Error && err.message === "Menu response was empty"
+              ? "Backend returned an empty menu."
+              : "Unable to load menu. Please check the server.";
+        setMenuError(message);
+        setLoadingHint(null);
+      })
+      .finally(() => {
+        if (!cancelled) setIsMenuLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(hintTimer);
+      window.clearTimeout(hardTimer);
+    };
+  }, [menuReloadKey]);
 
   const activeItems =
     categories.find((c) => c.id === activeCategory)?.items ?? [];
@@ -93,6 +147,9 @@ export function KioskApp() {
         case "remove_from_cart":
           removeItem(action.item_id);
           break;
+        case "set_cart_quantity":
+          updateQuantity(action.item_id, action.quantity);
+          break;
         case "stop_speaking":
           break;
         case "checkout":
@@ -104,13 +161,14 @@ export function KioskApp() {
         else if (
           action.type === "add_to_cart" ||
           action.type === "add_multiple_to_cart" ||
-          action.type === "remove_from_cart"
+          action.type === "remove_from_cart" ||
+          action.type === "set_cart_quantity"
         ) {
           setMobileTab("cart");
         }
       }
     },
-    [addItem, removeItem, handleCheckout, isCompact]
+    [addItem, removeItem, updateQuantity, handleCheckout, isCompact]
   );
 
   const handleContinue = useCallback(() => {
@@ -120,45 +178,58 @@ export function KioskApp() {
 
   if (isMenuLoading) {
     return (
-      <div className="jarvis-grid flex min-h-screen flex-col items-center justify-center gap-4 bg-[#050508]">
+      <div className="jarvis-grid flex min-h-screen flex-col items-center justify-center gap-4 bg-kiosk-shell">
         <Spinner size="lg" className="border-domino-blue border-t-domino-red" />
         <p className="font-[family-name:var(--font-orbitron)] text-sm font-bold tracking-widest text-domino-blue-light">
           LOADING MENU...
         </p>
+        {loadingHint && (
+          <p className="max-w-sm text-center text-xs text-kiosk-muted">{loadingHint}</p>
+        )}
       </div>
     );
   }
 
   if (menuError) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#050508] p-8 text-center">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-kiosk-shell p-8 text-center">
         <span className="text-5xl">⚠️</span>
-        <p className="text-xl font-bold text-white">{menuError}</p>
-        <p className="text-slate-500">
-          Make sure the backend is running at {API_BASE}
-        </p>
+        <p className="text-xl font-bold text-kiosk">{menuError}</p>
+        <p className="text-kiosk-muted">Backend URL: {API_BASE}</p>
+        <button
+          type="button"
+          onClick={reloadMenu}
+          className="rounded-full border border-domino-blue/40 bg-domino-blue/20 px-5 py-2 text-sm font-semibold text-domino-blue-light hover:bg-domino-blue/30"
+        >
+          Retry
+        </button>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="rounded-full border border-slate-600 px-5 py-2 text-sm font-semibold text-kiosk-muted hover:bg-kiosk-chip"
+        >
+          Reload page
+        </button>
       </div>
     );
   }
 
   return (
-    <div className="kiosk-shell jarvis-grid flex h-[100dvh] flex-col overflow-hidden bg-[#050508]">
+    <div className="kiosk-shell jarvis-grid flex h-[100dvh] flex-col overflow-hidden bg-kiosk-shell">
       <Header onCartClick={isCompact ? () => setMobileTab("cart") : undefined} />
 
-      <main className="mx-auto grid h-full w-full max-w-[1800px] flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,1fr)_360px_minmax(0,300px)]">
+      <main className="mx-auto grid h-full min-h-0 w-full max-w-[1800px] flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,1fr)_360px_minmax(0,300px)]">
         {/* LEFT — Menu */}
         <section
           ref={menuRef}
           className={cn(
-            "relative z-10 flex min-h-0 flex-col overflow-hidden border-domino-blue/10 py-3 lg:border-r",
+            "relative z-10 flex min-h-0 flex-col overflow-hidden border-kiosk py-3 lg:border-r",
             "px-[var(--kiosk-page-x)]",
             mobileTab !== "menu" && "hidden lg:flex"
           )}
         >
           <div className="mb-3 shrink-0 lg:mb-4">
-            <h2 className="font-[family-name:var(--font-orbitron)] text-xs font-bold uppercase tracking-[0.2em] text-domino-blue-light">
-              Menu
-            </h2>
+            <h2 className="kiosk-section-title">Menu</h2>
           </div>
 
           {/* Mobile: horizontal category tabs */}
@@ -202,11 +273,13 @@ export function KioskApp() {
         {/* CENTER — JARVIS */}
         <section
           className={cn(
-            "relative z-0 flex min-h-0 flex-col overflow-hidden border-domino-blue/10 lg:border-r",
+            "relative z-[1] flex min-h-0 min-w-0 flex-col overflow-hidden border-kiosk lg:border-r",
             mobileTab !== "jarvis" && "hidden lg:flex"
           )}
         >
-          <AIAssistant onAction={handleAIAction} />
+          <KioskErrorBoundary title="JARVIS failed to load">
+            <AIAssistant onAction={handleAIAction} />
+          </KioskErrorBoundary>
         </section>
 
         {/* RIGHT — Cart */}
@@ -220,14 +293,17 @@ export function KioskApp() {
         </section>
       </main>
 
+      <PoweredByFooter />
+
       {/* Mobile bottom navigation */}
-      <nav className="safe-bottom flex shrink-0 border-t border-domino-blue/20 bg-black/95 backdrop-blur-xl lg:hidden">
+      <nav className="safe-bottom flex shrink-0 items-center border-t border-kiosk bg-kiosk-nav backdrop-blur-xl lg:hidden">
+        <div className="flex flex-1">
         <button
           type="button"
           onClick={() => setMobileTab("menu")}
           className={cn(
             "kiosk-nav-btn relative flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[clamp(0.5625rem,2.5vw,0.6875rem)] font-bold uppercase tracking-wider transition-colors",
-            mobileTab === "menu" ? "text-domino-blue-light" : "text-slate-500"
+            mobileTab === "menu" ? "text-domino-blue-light" : "text-kiosk-subtle"
           )}
         >
           {mobileTab === "menu" && (
@@ -241,7 +317,7 @@ export function KioskApp() {
           onClick={() => setMobileTab("jarvis")}
           className={cn(
             "kiosk-nav-btn relative flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[clamp(0.5625rem,2.5vw,0.6875rem)] font-bold uppercase tracking-wider transition-colors",
-            mobileTab === "jarvis" ? "text-domino-blue-light" : "text-slate-500"
+            mobileTab === "jarvis" ? "text-domino-blue-light" : "text-kiosk-subtle"
           )}
         >
           {mobileTab === "jarvis" && (
@@ -255,7 +331,7 @@ export function KioskApp() {
           onClick={() => setMobileTab("cart")}
           className={cn(
             "kiosk-nav-btn relative flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[clamp(0.5625rem,2.5vw,0.6875rem)] font-bold uppercase tracking-wider transition-colors",
-            mobileTab === "cart" ? "text-domino-blue-light" : "text-slate-500"
+            mobileTab === "cart" ? "text-domino-blue-light" : "text-kiosk-subtle"
           )}
         >
           {mobileTab === "cart" && (
@@ -269,6 +345,10 @@ export function KioskApp() {
             </span>
           )}
         </button>
+        </div>
+        <div className="flex shrink-0 border-l border-kiosk px-2 py-1">
+          <ThemeToggle />
+        </div>
       </nav>
 
       <CheckoutModal

@@ -28,11 +28,13 @@ if (-not (Test-PortListening 8091)) {
     Write-Host "Backend already running on http://127.0.0.1:8091" -ForegroundColor Green
 }
 
-if (-not (Test-PortListening 3000)) {
-    Write-Host "Starting frontend on http://localhost:3000 ..." -ForegroundColor Cyan
-    Push-Location $frontendDir
-    npm run dev
-    Pop-Location
-} else {
+if (Test-PortListening 3000) {
     Write-Host "Frontend already running on http://localhost:3000" -ForegroundColor Green
+    Write-Host "If you see loading/webpack errors, run: .\scripts\restart-kiosk.ps1" -ForegroundColor Yellow
+    exit 0
 }
+
+Write-Host "Starting frontend (clean cache) on http://localhost:3000 ..." -ForegroundColor Cyan
+Push-Location $frontendDir
+npm run dev:clean
+Pop-Location

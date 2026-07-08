@@ -31,21 +31,21 @@ export function CheckoutModal({
 }: CheckoutModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="mx-4 max-h-[min(90dvh,90svh)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto border border-domino-blue/25 bg-[#0a0a12] text-white sm:mx-auto">
+      <DialogContent className="mx-4 max-h-[min(90dvh,90svh)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto border border-kiosk bg-kiosk-surface-solid text-kiosk shadow-kiosk sm:mx-auto">
         <DialogHeader className="items-center text-center">
           <div className="mb-2 flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-domino-blue to-domino-red shadow-[0_0_30px_rgba(0,100,145,0.4)]">
             <Sparkles className="h-8 w-8 text-white" />
           </div>
-          <DialogTitle className="font-[family-name:var(--font-orbitron)] tracking-wider text-white">
+          <DialogTitle className="font-[family-name:var(--font-orbitron)] tracking-wider text-kiosk">
             COMPLETE YOUR MEAL
           </DialogTitle>
-          <DialogDescription className="font-medium text-slate-400">
+          <DialogDescription className="font-medium text-kiosk-muted">
             Recommended additions based on your order
           </DialogDescription>
         </DialogHeader>
 
         {suggestions.length === 0 ? (
-          <div className="py-8 text-center text-slate-500">
+          <div className="py-8 text-center text-kiosk-muted">
             <p className="text-lg font-bold">Your order looks complete!</p>
             <p className="mt-1 text-sm">No additional suggestions at this time.</p>
           </div>

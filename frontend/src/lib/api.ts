@@ -1,6 +1,7 @@
 import type {
   AICommandResponse,
   AIHealthResponse,
+  AssistantLanguage,
   CartItem,
   CheckoutResponse,
   MenuResponse,
@@ -8,24 +9,38 @@ import type {
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8091";
 
+const DEFAULT_TIMEOUT_MS = 12_000;
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options?.headers,
-    },
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
 
-  if (!response.ok) {
-    throw new Error(`API error: ${response.status} ${response.statusText}`);
+  try {
+    const response = await fetch(path, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`API error: ${response.status} ${response.statusText}`);
+    }
+
+    return response.json() as Promise<T>;
+  } finally {
+    clearTimeout(timeout);
   }
-
-  return response.json() as Promise<T>;
 }
 
 export async function fetchMenu(): Promise<MenuResponse> {
-  return request<MenuResponse>("/api/menu");
+  const data = await request<MenuResponse>("/api/menu");
+  if (!Array.isArray(data?.categories) || data.categories.length === 0) {
+    throw new Error("Menu response was empty");
+  }
+  return data;
 }
 
 export async function checkout(cart: CartItem[]): Promise<CheckoutResponse> {
@@ -38,11 +53,12 @@ export async function checkout(cart: CartItem[]): Promise<CheckoutResponse> {
 export async function sendAICommand(
   message: string,
   cart: CartItem[],
-  sessionId?: string
+  sessionId?: string,
+  language?: AssistantLanguage
 ): Promise<AICommandResponse> {
   return request<AICommandResponse>("/api/ai", {
     method: "POST",
-    body: JSON.stringify({ message, cart, session_id: sessionId }),
+    body: JSON.stringify({ message, cart, session_id: sessionId, language }),
   });
 }
 

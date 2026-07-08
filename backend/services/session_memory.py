@@ -10,7 +10,9 @@ from copy import deepcopy
 from time import time
 from typing import Any
 
-MAX_MESSAGES = 8
+from services.buffer_memory import buffer_snapshot, is_buffer_enabled, max_buffer_turns
+
+MAX_MESSAGES = 20
 SESSION_TTL_SECONDS = 60 * 60
 
 _sessions: dict[str, dict[str, Any]] = {}
@@ -21,6 +23,15 @@ def _new_session() -> dict[str, Any]:
         "recent_messages": [],
         "pending_items": [],
         "missing_details": [],
+        "preferred_language": "ur_script",
+        "customer_info": {
+            "order_type": "",
+            "name": "",
+            "phone": "",
+            "address": "",
+            "landmark": "",
+            "notes": "",
+        },
         "updated_at": time(),
     }
 
@@ -46,8 +57,9 @@ def remember_message(session: dict[str, Any], role: str, text: str) -> None:
     if not text:
         return
     messages = session.setdefault("recent_messages", [])
-    messages.append({"role": role, "text": text[:300]})
-    del messages[:-MAX_MESSAGES]
+    messages.append({"role": role, "text": text[:400]})
+    buffer_limit = max(MAX_MESSAGES, max_buffer_turns() * 2 + 2)
+    del messages[:-buffer_limit]
     session["updated_at"] = time()
 
 
@@ -76,15 +88,44 @@ def clear_pending(session: dict[str, Any]) -> None:
     session["updated_at"] = time()
 
 
+def update_customer_info(session: dict[str, Any], **fields: str) -> None:
+    info = session.setdefault(
+        "customer_info",
+        {
+            "order_type": "",
+            "name": "",
+            "phone": "",
+            "address": "",
+            "landmark": "",
+            "notes": "",
+        },
+    )
+    allowed = set(info.keys())
+    for key, value in fields.items():
+        if key not in allowed:
+            continue
+        text = str(value or "").strip()
+        if text:
+            info[key] = text[:400]
+    session["updated_at"] = time()
+
+
 def snapshot(session: dict[str, Any]) -> dict[str, Any]:
-    return {
+    base = {
         "recent_messages": deepcopy(session.get("recent_messages", [])),
         "pending_items": deepcopy(session.get("pending_items", [])),
         "missing_details": deepcopy(session.get("missing_details", [])),
+        "preferred_language": session.get("preferred_language", "en"),
+        "customer_info": deepcopy(session.get("customer_info", {})),
     }
+    if is_buffer_enabled():
+        base.update(buffer_snapshot(session))
+    return base
 
 
 def describe_memory(session: dict[str, Any], cart_summary: str) -> str:
+    from services.language import say
+
     pending = session.get("pending_items", [])
     if pending:
         pending_text = ", ".join(
@@ -93,8 +134,24 @@ def describe_memory(session: dict[str, Any], cart_summary: str) -> str:
             for item in pending
         )
     else:
-        pending_text = "No pending unclear items."
+        pending_text = say(
+            session,
+            "No pending unclear items.",
+            "Koi pending item nahi.",
+            "کوئی pending item نہیں۔",
+        )
 
     recent = session.get("recent_messages", [])[-4:]
-    recent_text = "; ".join(f"{m['role']}: {m['text']}" for m in recent) or "No recent messages."
-    return f"Pending: {pending_text}\nCart: {cart_summary}\nRecent: {recent_text}"
+    recent_text = "; ".join(f"{m['role']}: {m['text']}" for m in recent) or say(
+        session,
+        "No recent messages.",
+        "Koi recent message nahi.",
+        "کوئی recent message نہیں۔",
+    )
+
+    return say(
+        session,
+        f"Pending: {pending_text}\nCart: {cart_summary}\nRecent: {recent_text}",
+        f"Pending: {pending_text}\nCart: {cart_summary}\nRecent: {recent_text}",
+        f"Pending: {pending_text}\nCart: {cart_summary}\nRecent: {recent_text}",
+    )

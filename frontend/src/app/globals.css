@@ -1,5 +1,6 @@
 @import "tailwindcss";
 
+/* ─── Brand (shared) ─────────────────────────────────────────────────────── */
 :root {
   --domino-red: #e31837;
   --domino-red-dark: #c41230;
@@ -8,11 +9,73 @@
   --domino-blue-light: #0ea5e9;
   --domino-blue-dark: #0d4369;
   --domino-blue-glow: rgba(0, 100, 145, 0.5);
-  --jarvis-bg: #050508;
-  --jarvis-panel: #0a0a12;
-  --jarvis-border: rgba(0, 100, 145, 0.35);
-  --background: #050508;
-  --foreground: #f1f5f9;
+}
+
+/* ─── Dark theme (default) ───────────────────────────────────────────────── */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --kiosk-bg: #050508;
+  --kiosk-bg-gradient:
+    radial-gradient(ellipse 90% 55% at 15% -5%, rgba(0, 100, 145, 0.18), transparent 55%),
+    radial-gradient(ellipse 70% 45% at 95% 5%, rgba(227, 24, 55, 0.12), transparent 50%),
+    #050508;
+  --kiosk-surface: rgba(10, 10, 18, 0.88);
+  --kiosk-surface-solid: #0a0a12;
+  --kiosk-header: rgba(5, 5, 8, 0.82);
+  --kiosk-footer: rgba(5, 5, 8, 0.88);
+  --kiosk-nav: rgba(5, 5, 8, 0.94);
+  --kiosk-glass: rgba(0, 0, 0, 0.45);
+  --kiosk-chip: rgba(0, 0, 0, 0.38);
+  --kiosk-card: rgba(255, 255, 255, 0.03);
+  --kiosk-input: rgba(0, 0, 0, 0.5);
+  --kiosk-row-hover: rgba(0, 100, 145, 0.1);
+  --kiosk-text: #f8fafc;
+  --kiosk-text-muted: #94a3b8;
+  --kiosk-text-subtle: #64748b;
+  --kiosk-border: rgba(0, 100, 145, 0.22);
+  --kiosk-border-strong: rgba(0, 100, 145, 0.38);
+  --kiosk-grid: rgba(0, 100, 145, 0.05);
+  --kiosk-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  --kiosk-shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --kiosk-glow-blue: rgba(14, 165, 233, 0.55);
+  --kiosk-glow-red: rgba(227, 24, 55, 0.55);
+  --kiosk-logo-filter: brightness(1.15);
+  --background: var(--kiosk-bg);
+  --foreground: var(--kiosk-text);
+}
+
+/* ─── Light theme ────────────────────────────────────────────────────────── */
+[data-theme="light"] {
+  color-scheme: light;
+  --kiosk-bg: #eef3f9;
+  --kiosk-bg-gradient:
+    radial-gradient(ellipse 85% 60% at 10% -8%, rgba(227, 24, 55, 0.07), transparent 55%),
+    radial-gradient(ellipse 75% 50% at 92% 0%, rgba(0, 100, 145, 0.1), transparent 52%),
+    linear-gradient(180deg, #f8fbff 0%, #eef3f9 100%);
+  --kiosk-surface: rgba(255, 255, 255, 0.92);
+  --kiosk-surface-solid: #ffffff;
+  --kiosk-header: rgba(255, 255, 255, 0.86);
+  --kiosk-footer: rgba(255, 255, 255, 0.9);
+  --kiosk-nav: rgba(255, 255, 255, 0.96);
+  --kiosk-glass: rgba(255, 255, 255, 0.72);
+  --kiosk-chip: rgba(255, 255, 255, 0.95);
+  --kiosk-card: #ffffff;
+  --kiosk-input: #f1f5f9;
+  --kiosk-row-hover: rgba(255, 255, 255, 0.98);
+  --kiosk-text: #0f172a;
+  --kiosk-text-muted: #475569;
+  --kiosk-text-subtle: #64748b;
+  --kiosk-border: rgba(0, 100, 145, 0.14);
+  --kiosk-border-strong: rgba(0, 100, 145, 0.26);
+  --kiosk-grid: rgba(0, 100, 145, 0.07);
+  --kiosk-shadow: 0 16px 48px rgba(0, 100, 145, 0.1), 0 4px 16px rgba(15, 23, 42, 0.06);
+  --kiosk-shadow-sm: 0 4px 14px rgba(0, 100, 145, 0.08);
+  --kiosk-glow-blue: rgba(0, 100, 145, 0.35);
+  --kiosk-glow-red: rgba(227, 24, 55, 0.35);
+  --kiosk-logo-filter: none;
+  --background: var(--kiosk-bg);
+  --foreground: var(--kiosk-text);
 }
 
 @theme inline {
@@ -22,8 +85,12 @@
   --color-domino-red-dark: #c41230;
   --color-domino-blue: #006491;
   --color-domino-blue-dark: #0d4369;
-  --color-domino-bg: #050508;
-  --color-jarvis-panel: #0a0a12;
+  --color-domino-bg: var(--kiosk-bg);
+  --color-jarvis-panel: var(--kiosk-surface-solid);
+  --color-kiosk-text: var(--kiosk-text);
+  --color-kiosk-muted: var(--kiosk-text-muted);
+  --color-kiosk-subtle: var(--kiosk-text-subtle);
+  --color-kiosk-border: var(--kiosk-border);
   --font-sans: var(--font-jakarta), system-ui, sans-serif;
   --font-display: var(--font-orbitron), var(--font-jakarta), system-ui, sans-serif;
 }
@@ -33,73 +100,118 @@
 }
 
 body {
-  background: var(--jarvis-bg);
-  color: var(--foreground);
+  background: var(--kiosk-bg-gradient);
+  background-color: var(--kiosk-bg);
+  color: var(--kiosk-text);
   font-family: var(--font-jakarta), system-ui, sans-serif;
   overscroll-behavior: none;
   letter-spacing: -0.011em;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  transition: background-color 0.35s ease, color 0.35s ease;
 }
 
-/* Subtle grid overlay */
+/* ─── Kiosk surface utilities ────────────────────────────────────────────── */
+.bg-kiosk-shell { background: var(--kiosk-bg-gradient); background-color: var(--kiosk-bg); }
+.bg-kiosk-header { background: var(--kiosk-header); }
+.bg-kiosk-footer { background: var(--kiosk-footer); }
+.bg-kiosk-nav { background: var(--kiosk-nav); }
+.bg-kiosk-surface { background: var(--kiosk-surface); }
+.bg-kiosk-surface-solid { background: var(--kiosk-surface-solid); }
+.bg-kiosk-glass { background: var(--kiosk-glass); }
+.bg-kiosk-chip { background: var(--kiosk-chip); }
+.bg-kiosk-card { background: var(--kiosk-card); }
+.bg-kiosk-input { background: var(--kiosk-input); }
+.border-kiosk { border-color: var(--kiosk-border); }
+.border-kiosk-strong { border-color: var(--kiosk-border-strong); }
+.text-kiosk { color: var(--kiosk-text); }
+.text-kiosk-muted { color: var(--kiosk-text-muted); }
+.text-kiosk-subtle { color: var(--kiosk-text-subtle); }
+.shadow-kiosk { box-shadow: var(--kiosk-shadow); }
+.shadow-kiosk-sm { box-shadow: var(--kiosk-shadow-sm); }
+.kiosk-logo { filter: var(--kiosk-logo-filter); }
+
 .jarvis-grid {
   background-image:
-    linear-gradient(rgba(0, 100, 145, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 100, 145, 0.04) 1px, transparent 1px);
+    linear-gradient(var(--kiosk-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--kiosk-grid) 1px, transparent 1px);
   background-size: 40px 40px;
 }
 
-/* Glowing panel border */
 .jarvis-panel {
-  background: linear-gradient(145deg, rgba(10, 10, 18, 0.95), rgba(5, 5, 8, 0.98));
-  border: 1px solid rgba(0, 100, 145, 0.25);
-  box-shadow:
-    0 0 0 1px rgba(227, 24, 55, 0.08),
-    0 20px 60px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: linear-gradient(145deg, var(--kiosk-surface), var(--kiosk-surface-solid));
+  border: 1px solid var(--kiosk-border);
+  box-shadow: var(--kiosk-shadow);
 }
 
 .jarvis-panel-glow {
   box-shadow:
-    0 0 30px rgba(0, 100, 145, 0.15),
-    0 0 60px rgba(227, 24, 55, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    0 0 30px rgba(0, 100, 145, 0.12),
+    0 0 60px rgba(227, 24, 55, 0.06),
+    var(--kiosk-shadow-sm);
 }
 
 .text-glow-blue {
-  text-shadow: 0 0 20px rgba(14, 165, 233, 0.6);
+  text-shadow: 0 0 20px var(--kiosk-glow-blue);
 }
 
 .text-glow-red {
-  text-shadow: 0 0 20px rgba(227, 24, 55, 0.6);
+  text-shadow: 0 0 20px var(--kiosk-glow-red);
 }
 
-/* Scrollbar — dark */
-::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+.kiosk-menu-row {
+  border-radius: 0.875rem;
+  margin-inline: -0.25rem;
+  padding-inline: 0.25rem;
+  transition: background 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
 }
-::-webkit-scrollbar-track {
-  background: transparent;
+
+.kiosk-menu-row:hover {
+  background: var(--kiosk-row-hover);
 }
+
+[data-theme="light"] .kiosk-menu-row:hover {
+  box-shadow: var(--kiosk-shadow-sm);
+  transform: translateY(-1px);
+}
+
+.kiosk-section-title {
+  letter-spacing: 0.2em;
+  font-family: var(--font-orbitron), system-ui, sans-serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--domino-blue-light);
+}
+
+[data-theme="light"] .kiosk-section-title {
+  color: var(--domino-blue);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 100, 145, 0.4);
+  background: var(--kiosk-border-strong);
   border-radius: 8px;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(227, 24, 55, 0.5);
-}
+::-webkit-scrollbar-thumb:hover { background: rgba(227, 24, 55, 0.45); }
 
 .scrollbar-hide {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+
+@keyframes avatar-talk-pulse {
+  0%, 100% { filter: saturate(1.05) brightness(1.02); }
+  50% { filter: saturate(1.12) brightness(1.08); }
 }
 
-/* HUD ring rotation */
+.avatar-speaking-glow {
+  animation: avatar-talk-pulse 0.55s ease-in-out infinite;
+}
+
 @keyframes hud-spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
@@ -112,18 +224,11 @@ body {
   0%, 100% { opacity: 0.4; transform: scale(1); }
   50% { opacity: 1; transform: scale(1.02); }
 }
-@keyframes scan-line {
-  0% { transform: translateY(-100%); opacity: 0; }
-  50% { opacity: 0.6; }
-  100% { transform: translateY(100%); opacity: 0; }
-}
 @keyframes shine {
   0% { transform: translateX(-150%) skewX(-20deg); }
   60%, 100% { transform: translateX(250%) skewX(-20deg); }
 }
-.animate-shine {
-  animation: shine 2.8s ease-in-out infinite;
-}
+.animate-shine { animation: shine 2.8s ease-in-out infinite; }
 .animate-hud-spin {
   animation: hud-spin 12s linear infinite;
   transform-box: fill-box;
@@ -134,14 +239,16 @@ body {
   transform-box: fill-box;
   transform-origin: center;
 }
-.animate-hud-pulse {
-  animation: hud-pulse 2s ease-in-out infinite;
-}
+.animate-hud-pulse { animation: hud-pulse 2s ease-in-out infinite; }
 
-/* Stock HUD video — black bg blends into dark kiosk UI */
 .jarvis-hud-video {
   mix-blend-mode: screen;
   object-position: center;
+}
+
+[data-theme="light"] .jarvis-hud-video {
+  mix-blend-mode: multiply;
+  opacity: 0.85;
 }
 
 @keyframes fade-in {
@@ -164,7 +271,6 @@ body {
 .zoom-out-95 { animation-name: zoom-in-95; animation-direction: reverse; }
 .slide-out-to-top-\[2\%\] { animation-name: slide-in-from-top; animation-direction: reverse; }
 
-/* Mobile safe areas + global kiosk layout tokens */
 :root {
   --kiosk-orb-size: clamp(7.5rem, 34vmin, 16.25rem);
   --kiosk-page-x: clamp(0.625rem, 3.5vw, 1.25rem);
@@ -182,12 +288,12 @@ body {
 
 @media (min-width: 1024px) {
   :root {
-    --kiosk-orb-size: 16.25rem;
+    /* Keep avatar smaller than the 360px JARVIS column so it never covers header menus */
+    --kiosk-orb-size: clamp(9.5rem, 18vh, 12.5rem);
     --kiosk-header-height: 4.5rem;
   }
 }
 
-/* Small phones (SE, narrow Android) */
 @media (max-width: 374px) {
   :root {
     --kiosk-orb-size: clamp(6.5rem, 38vw, 9rem);
@@ -195,19 +301,14 @@ body {
   }
 }
 
-/* Landscape phones / short viewports */
 @media (max-height: 32rem) and (max-width: 1023px) {
   :root {
     --kiosk-orb-size: clamp(5rem, 22vmin, 7.5rem);
   }
 }
 
-.safe-top {
-  padding-top: env(safe-area-inset-top, 0px);
-}
-.safe-bottom {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
-}
+.safe-top { padding-top: env(safe-area-inset-top, 0px); }
+.safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px)); }
 
 .kiosk-shell {
   min-height: 100dvh;
@@ -225,18 +326,13 @@ body {
 }
 
 @media (min-width: 1024px) {
-  .kiosk-jarvis-hud {
-    max-height: none;
-  }
+  .kiosk-jarvis-hud { max-height: none; }
 }
 
 @media (max-height: 32rem) and (max-width: 1023px) {
-  .kiosk-jarvis-hud {
-    max-height: min(36vh, 10rem);
-  }
+  .kiosk-jarvis-hud { max-height: min(36vh, 10rem); }
 }
 
-/* Minimum touch targets (iOS HIG / Material) */
 .kiosk-touch {
   min-height: var(--kiosk-touch-min);
   min-width: var(--kiosk-touch-min);

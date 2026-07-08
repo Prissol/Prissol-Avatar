@@ -3,22 +3,29 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 
 from models.schemas import (
     AICommandRequest,
     AICommandResponse,
     CheckoutRequest,
     CheckoutResponse,
+    SpeakRequest,
 )
 from services.ai_assistant import process_command
 from services.checkout_ai import generate_suggestions
 from services.llm_assistant import llm_status
+from services.tts import synthesize_speech, tts_status
 
 MENU_PATH = Path(__file__).resolve().parent / "data" / "menu.json"
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
+
+from services.secrets import ensure_openai_api_key
+
+ensure_openai_api_key()
 
 app = FastAPI(title="AI Smart Kiosk API", version="1.0.0")
 
@@ -65,7 +72,12 @@ def checkout(request: CheckoutRequest):
 
 @app.post("/ai/command", response_model=AICommandResponse)
 def ai_command(request: AICommandRequest):
-    result = process_command(request.message, request.cart, request.session_id)
+    result = process_command(
+        request.message,
+        request.cart,
+        request.session_id,
+        request.language,
+    )
     return AICommandResponse(
         reply=result["reply"],
         action=result["action"],
@@ -74,6 +86,26 @@ def ai_command(request: AICommandRequest):
     )
 
 
+@app.post("/ai/speak")
+def ai_speak(request: SpeakRequest):
+    if os.getenv("USE_EDGE_TTS", "true").lower() not in ("1", "true", "yes"):
+        raise HTTPException(status_code=503, detail="Edge TTS disabled")
+
+    text = request.text.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Empty text")
+
+    try:
+        audio = synthesize_speech(text, request.language, request.voice_gender)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"TTS failed: {exc}") from exc
+
+    if not audio:
+        raise HTTPException(status_code=502, detail="TTS returned empty audio")
+
+    return Response(content=audio, media_type="audio/mpeg")
+
+
 @app.get("/health")
 def health():
-    return {"status": "ok", **llm_status()}
+    return {"status": "ok", **llm_status(), **tts_status()}

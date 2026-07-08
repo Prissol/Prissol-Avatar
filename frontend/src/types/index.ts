@@ -58,6 +58,7 @@ export type AIAction =
       items: Array<{ item: MenuItem; quantity: number; size?: CartItem["size"] }>;
     }
   | { type: "remove_from_cart"; item_id: string }
+  | { type: "set_cart_quantity"; item_id: string; quantity: number }
   | { type: "stop_speaking" }
   | { type: "checkout" };
 
@@ -69,6 +70,8 @@ export interface AICommandResponse {
 }
 
 export type LLMProvider = "openai" | "ollama" | "groq" | "rules";
+
+export type AssistantLanguage = "en" | "ur_roman" | "ur_script";
 
 export interface AIHealthResponse {
   status: string;

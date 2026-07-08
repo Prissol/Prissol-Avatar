@@ -4,9 +4,42 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Activity, Mic, MicOff, Send, Square } from "lucide-react";
 import { AIOrb, type OrbState } from "@/components/kiosk/AIOrb";
+import { AssistantSettingsMenu } from "@/components/kiosk/AssistantSettingsMenu";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/context/CartContext";
 import { sendAICommand, fetchAIHealth } from "@/lib/api";
+import {
+  DEFAULT_AVATAR_GENDER,
+  loadStoredAvatarGender,
+  preloadAvatarImages,
+  saveStoredAvatarGender,
+  type AvatarGender,
+} from "@/lib/avatar";
+import {
+  BACKEND_ERROR_BY_LANG,
+  LANGUAGE_SWITCH_ACK,
+  loadStoredLanguage,
+  micText,
+  QUICK_CHIPS,
+  recognitionLangFor,
+  saveStoredLanguage,
+  SELECT_LANGUAGE_HINT,
+  STATUS_HEADLINE_BY_LANG,
+  STATUS_SUB_BY_LANG,
+  WELCOME_BY_LANG,
+  type AssistantLanguage,
+} from "@/lib/language";
+import {
+  fetchNeuralSpeech,
+  pickBestSpeechVoice,
+  playAudioBlob,
+  prepareNeuralSpeechText,
+  prepareSpeechText,
+  speechProfileFor,
+  speechLangForVoice,
+  stopAudioPlayback,
+  waitForSpeechVoices,
+} from "@/lib/voice";
 import { cn } from "@/lib/utils";
 import type { AIAction, ChatMessage, LLMProvider } from "@/types";
 
@@ -17,11 +50,9 @@ interface AIAssistantProps {
   onAction: (action: AIAction) => void;
 }
 
-const WELCOME =
-  "Hi! I'm JARVIS, your ordering assistant. Just say show pizzas or add a pepperoni pizza.";
-
-const WELCOME_SPOKEN =
-  "Hi, I'm JARVIS, your ordering assistant. Say show pizzas, or add a pepperoni pizza.";
+function welcomeForLanguage(lang: AssistantLanguage) {
+  return WELCOME_BY_LANG[lang];
+}
 
 const STOP_WORDS = [
   "stop",
@@ -31,13 +62,16 @@ const STOP_WORDS = [
   "quiet",
   "pause",
   "bas",
+  "bas karo",
   "band karo",
+  "band kar do",
   "ruk jao",
   "ruk ja",
+  "ruko",
+  "ruk",
   "khamosh",
-];
-
-const RUDE_STOP_WORDS = [
+  "chup kar",
+  "chup ho",
   "shut up",
   "shutup",
   "shut-up",
@@ -47,95 +81,23 @@ const RUDE_STOP_WORDS = [
   "chup raho",
 ];
 
+const STOP_URDU_MARKERS = ["چپ", "رک", "بس", "خاموش", "رُک", "ruk"];
+
 function normalizeCommand(text: string): string {
   return text.toLowerCase().replace(/[^\w\s'-]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 function isStopCommand(text: string): boolean {
+  const raw = text.trim();
+  if (STOP_URDU_MARKERS.some((m) => raw.includes(m))) return true;
   const normalized = normalizeCommand(text);
-  return [...STOP_WORDS, ...RUDE_STOP_WORDS].some((phrase) => normalized === phrase || normalized.includes(phrase));
+  return STOP_WORDS.some((phrase) => normalized === phrase || normalized.includes(phrase));
 }
-
-function isRudeStopCommand(text: string): boolean {
-  const normalized = normalizeCommand(text);
-  return RUDE_STOP_WORDS.some((phrase) => normalized === phrase || normalized.includes(phrase));
-}
-
-/** Shorter voice line for long on-screen replies — Chrome TTS fails on huge strings. */
-function textForSpeech(text: string): string {
-  if (text.trim() === WELCOME) return WELCOME_SPOKEN;
-
-  const trimmed = text.trim();
-  if (trimmed.length <= 180) return trimmed;
-
-  const listIntro = trimmed.match(/^We have \d+ [^:]+/);
-  if (listIntro) {
-    return `${listIntro[0]}. Check the screen for the full list.`;
-  }
-
-  const sentence = trimmed.match(/^[^.!?]+[.!?]/)?.[0]?.trim();
-  if (sentence && sentence.length >= 20) return sentence;
-
-  return `${trimmed.slice(0, 160).trim()}... Check the screen for details.`;
-}
-
-function waitForVoices(timeoutMs = 800): Promise<SpeechSynthesisVoice[]> {
-  return new Promise((resolve) => {
-    if (typeof window === "undefined" || !window.speechSynthesis) {
-      resolve([]);
-      return;
-    }
-
-    const existing = window.speechSynthesis.getVoices();
-    if (existing.length > 0) {
-      resolve(existing);
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      window.speechSynthesis.removeEventListener("voiceschanged", onChange);
-      resolve(window.speechSynthesis.getVoices());
-    }, timeoutMs);
-
-    const onChange = () => {
-      const voices = window.speechSynthesis.getVoices();
-      if (voices.length === 0) return;
-      window.clearTimeout(timer);
-      window.speechSynthesis.removeEventListener("voiceschanged", onChange);
-      resolve(voices);
-    };
-
-    window.speechSynthesis.addEventListener("voiceschanged", onChange);
-  });
-}
-
-function pickEnglishVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
-  return (
-    voices.find((v) => v.lang.startsWith("en") && v.localService) ??
-    voices.find((v) => v.lang.startsWith("en")) ??
-    voices[0] ??
-    null
-  );
-}
-
-const STATUS_HEADLINE: Record<OrbState, string> = {
-  idle: "READY TO ASSIST",
-  listening: "I AM LISTENING...",
-  thinking: "PROCESSING...",
-  speaking: "SPEAKING...",
-};
-
-const STATUS_SUB: Record<OrbState, string> = {
-  idle: "How can I help you order today?",
-  listening: "Go ahead, I'm all ears.",
-  thinking: "Analyzing your request...",
-  speaking: "Here's what I found.",
-};
 
 export function AIAssistant({ onAction }: AIAssistantProps) {
   const { items } = useCart();
   const [messages, setMessages] = useState<ChatMessage[]>([
-    { role: "ai", text: WELCOME },
+    { role: "ai", text: SELECT_LANGUAGE_HINT },
   ]);
   const [input, setInput] = useState("");
   const [orbState, setOrbState] = useState<OrbState>("idle");
@@ -147,9 +109,19 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
   const [aiEngine, setAiEngine] = useState<LLMProvider>("rules");
   const [lastHeard, setLastHeard] = useState("");
   const [micStatus, setMicStatus] = useState("");
+  const [languageMode, setLanguageMode] = useState<AssistantLanguage>("ur_script");
+  const [avatarGender, setAvatarGender] = useState<AvatarGender>(DEFAULT_AVATAR_GENDER);
+  const [languageEngaged, setLanguageEngaged] = useState(false);
+
+  const languageModeRef = useRef<AssistantLanguage>("ur_script");
+  languageModeRef.current = languageMode;
+  const languageEngagedRef = useRef(false);
+  languageEngagedRef.current = languageEngaged;
+  const avatarGenderRef = useRef<AvatarGender>(DEFAULT_AVATAR_GENDER);
+  avatarGenderRef.current = avatarGender;
 
   const engineLabel: Record<LLMProvider, string> = {
-    openai: "OpenAI",
+    openai: "Prissol AI",
     ollama: "Llama",
     groq: "Llama",
     rules: "Rules",
@@ -175,6 +147,15 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
   const speechRunIdRef = useRef(0);
   const speechTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const currentUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const currentAudioRef = useRef<HTMLAudioElement | null>(null);
+  const currentAudioUrlRef = useRef<string | null>(null);
+  const preferredVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
+  const suppressClarifyUntilRef = useRef(0);
+  const speakRef = useRef<(text: string, onDone?: () => void, resumeDelayMs?: number) => void>(() => {});
+  const handleSendRef = useRef<(text: string) => void | Promise<void>>(() => {});
+  const submitTranscriptRef = useRef<(transcript: string) => boolean>(() => false);
+  const lastProcessedTranscriptRef = useRef("");
+  const lastProcessedAtRef = useRef(0);
 
   itemsRef.current = items;
   voiceActiveRef.current = voiceActive;
@@ -191,11 +172,40 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
   }, []);
 
   useEffect(() => {
+    const stored = loadStoredAvatarGender();
+    if (stored) {
+      setAvatarGender(stored);
+      avatarGenderRef.current = stored;
+    }
+    preloadAvatarImages();
+  }, []);
+
+  useEffect(() => {
     if (typeof window === "undefined" || !window.speechSynthesis) return;
-    window.speechSynthesis.getVoices();
-    const loadVoices = () => window.speechSynthesis.getVoices();
-    window.speechSynthesis.addEventListener("voiceschanged", loadVoices);
-    return () => window.speechSynthesis.removeEventListener("voiceschanged", loadVoices);
+    const cachePreferredVoice = () => {
+      const voices = window.speechSynthesis.getVoices();
+      if (voices.length === 0) return;
+      preferredVoiceRef.current = pickBestSpeechVoice(
+        voices,
+        languageModeRef.current,
+        avatarGenderRef.current
+      );
+    };
+    cachePreferredVoice();
+    window.speechSynthesis.addEventListener("voiceschanged", cachePreferredVoice);
+    return () => window.speechSynthesis.removeEventListener("voiceschanged", cachePreferredVoice);
+  }, [avatarGender, languageMode]);
+
+  useEffect(() => {
+    const stored = loadStoredLanguage();
+    if (!stored) return;
+
+    setLanguageMode(stored);
+    languageModeRef.current = stored;
+    // Returning user — prefs saved; don't force re-pick via up/down toggle
+    languageEngagedRef.current = true;
+    setLanguageEngaged(true);
+    setMicStatus(micText(stored, "languageSelected"));
   }, []);
 
   const clearResumeTimer = useCallback(() => {
@@ -245,6 +255,8 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
       }
     }
 
+    stopAudioPlayback(currentAudioRef, currentAudioUrlRef);
+
     isSpeakingRef.current = false;
   }, [addSpeechTimer, clearSpeechTimers]);
 
@@ -263,6 +275,7 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
   }, [clearResumeTimer]);
 
   const scheduleResumeListeningRef = useRef<(delayMs?: number) => void>(() => {});
+  const scheduleInterruptListeningRef = useRef<(delayMs?: number) => void>(() => {});
 
   const startListening = useCallback((allowWhileSpeaking = false) => {
     const recognition = recognitionRef.current;
@@ -277,9 +290,12 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
     }
 
     try {
-      pendingTranscriptRef.current = "";
       handlingTranscriptRef.current = false;
-      setMicStatus("Listening...");
+      setMicStatus(
+        isSpeakingRef.current
+          ? micText(languageModeRef.current, "listeningForStop")
+          : micText(languageModeRef.current, "listening")
+      );
       recognition.start();
       isListeningRef.current = true;
       if (!isSpeakingRef.current) {
@@ -314,27 +330,44 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
   }, []);
 
   const scheduleResumeListening = useCallback(
-    (delayMs = 800) => {
+    (delayMs = 400) => {
       clearResumeTimer();
       if (!voiceActiveRef.current) return;
       if (isSpeakingRef.current) return;
-      if (orbStateRef.current === "thinking" || orbStateRef.current === "speaking") return;
+      if (orbStateRef.current === "thinking") return;
 
       resumeTimerRef.current = setTimeout(() => {
         if (!voiceActiveRef.current || isListeningRef.current || isSpeakingRef.current) return;
+        if (orbStateRef.current === "thinking") return;
         startListeningRef.current();
       }, delayMs);
     },
     [clearResumeTimer]
   );
 
+  /** Keep mic open during TTS so "stop" / "chup" interrupts immediately */
+  const scheduleInterruptListening = useCallback(
+    (delayMs = 280) => {
+      clearResumeTimer();
+      if (!voiceActiveRef.current || !isSpeakingRef.current) return;
+
+      resumeTimerRef.current = setTimeout(() => {
+        if (!voiceActiveRef.current || !isSpeakingRef.current) return;
+        startListeningRef.current(true);
+      }, delayMs);
+    },
+    [clearResumeTimer]
+  );
+
   scheduleResumeListeningRef.current = scheduleResumeListening;
+  scheduleInterruptListeningRef.current = scheduleInterruptListening;
 
   const stopCurrentSpeech = useCallback(
-    (apologize = false, customerText?: string) => {
+    (customerText?: string) => {
       clearResumeTimer();
       pendingTranscriptRef.current = "";
       handlingTranscriptRef.current = false;
+      suppressClarifyUntilRef.current = Date.now() + 60_000;
       hardCancelSpeech();
 
       const nextState = voiceActiveRef.current ? "listening" : "idle";
@@ -344,21 +377,20 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
 
       if (customerText) {
         setShowChat(true);
-        setMessages((prev) => [
-          ...prev,
-          { role: "user", text: customerText },
-          ...(apologize ? [{ role: "ai" as const, text: "Sorry, I'll stay quiet." }] : []),
-        ]);
+        setMessages((prev) => [...prev, { role: "user", text: customerText }]);
       }
 
-      setMicStatus(apologize ? "Stopped speaking." : "Speech stopped.");
-      if (voiceActiveRef.current) scheduleResumeListening(250);
+      setMicStatus(micText(languageModeRef.current, "waitingSilent"));
+
+      if (voiceActiveRef.current) {
+        window.setTimeout(() => startListeningRef.current(), 180);
+      }
     },
-    [clearResumeTimer, hardCancelSpeech, scheduleResumeListening]
+    [clearResumeTimer, hardCancelSpeech]
   );
 
   const speak = useCallback(
-    (text: string, onDone?: () => void, resumeDelayMs = 1200) => {
+    (text: string, onDone?: () => void, resumeDelayMs = 200) => {
       clearResumeTimer();
       hardCancelSpeech(false);
       const runId = ++speechRunIdRef.current;
@@ -366,7 +398,7 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
       orbStateRef.current = "speaking";
       setOrbState("speaking");
 
-      if (typeof window === "undefined" || !window.speechSynthesis) {
+      if (typeof window === "undefined") {
         isSpeakingRef.current = false;
         orbStateRef.current = voiceActiveRef.current ? "listening" : "idle";
         onDone?.();
@@ -374,27 +406,17 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
         return;
       }
 
-      const synth = window.speechSynthesis;
-      if (voiceActiveRef.current) {
-        addSpeechTimer(() => {
-          if (speechRunIdRef.current === runId && isSpeakingRef.current) {
-            startListeningRef.current(true);
-          }
-        }, 200);
-      }
+      const synth = typeof window.speechSynthesis !== "undefined" ? window.speechSynthesis : null;
+      scheduleInterruptListening(320);
 
-      void waitForVoices().then((voices) => {
-        if (!isSpeakingRef.current || speechRunIdRef.current !== runId) return;
-
-        const spoken = textForSpeech(text);
-        const utterance = new SpeechSynthesisUtterance(spoken);
-        currentUtteranceRef.current = utterance;
-        utterance.rate = 0.95;
-        const voice = pickEnglishVoice(voices);
-        if (voice) utterance.voice = voice;
-
+      void (async () => {
+        const lang = languageModeRef.current;
+        const voiceProfile = speechProfileFor(lang, avatarGenderRef.current);
+        const spokenNeural = prepareNeuralSpeechText(text, lang);
+        const spokenBrowser = prepareSpeechText(text, lang, false);
         let finished = false;
         let finishTimer: ReturnType<typeof window.setTimeout> | null = null;
+
         const finish = () => {
           if (speechRunIdRef.current !== runId) return;
           if (finished) return;
@@ -403,7 +425,7 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
             window.clearTimeout(finishTimer);
             speechTimersRef.current = speechTimersRef.current.filter((t) => t !== finishTimer);
           }
-          if (currentUtteranceRef.current === utterance) {
+          if (currentUtteranceRef.current) {
             currentUtteranceRef.current = null;
           }
           isSpeakingRef.current = false;
@@ -414,19 +436,71 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
           scheduleResumeListening(resumeDelayMs);
         };
 
+        const neuralBlob = await fetchNeuralSpeech(spokenNeural, lang, avatarGenderRef.current);
+        if (speechRunIdRef.current !== runId) return;
+
+        if (neuralBlob) {
+          const fallbackMs = Math.min(9000, Math.max(1800, spokenNeural.length * 52));
+          finishTimer = addSpeechTimer(() => {
+            if (!finished) finish();
+          }, fallbackMs);
+
+          await playAudioBlob(
+            neuralBlob,
+            runId,
+            speechRunIdRef,
+            currentAudioRef,
+            currentAudioUrlRef,
+            () => {
+              if (speechRunIdRef.current !== runId) return;
+              isSpeakingRef.current = true;
+              orbStateRef.current = "speaking";
+              setOrbState("speaking");
+              startListeningRef.current(true);
+            },
+            finish,
+            voiceProfile.playbackRate
+          );
+          return;
+        }
+
+        if (speechRunIdRef.current !== runId) return;
+
+        const voices = await waitForSpeechVoices();
+        if (!isSpeakingRef.current || speechRunIdRef.current !== runId) return;
+        if (!synth) {
+          finish();
+          return;
+        }
+
+        const utterance = new SpeechSynthesisUtterance(spokenBrowser);
+        currentUtteranceRef.current = utterance;
+        utterance.rate = voiceProfile.rate;
+        utterance.pitch = voiceProfile.pitch;
+        utterance.volume = voiceProfile.volume;
+
+        const voice =
+          preferredVoiceRef.current ?? pickBestSpeechVoice(voices, lang, avatarGenderRef.current);
+        if (voice) {
+          preferredVoiceRef.current = voice;
+          utterance.voice = voice;
+          const speechLang = speechLangForVoice(voice);
+          if (speechLang) utterance.lang = speechLang;
+        }
+
         utterance.onstart = () => {
           if (speechRunIdRef.current !== runId) return;
           isSpeakingRef.current = true;
           orbStateRef.current = "speaking";
           setOrbState("speaking");
-          // Chrome bug: without pause/resume it often stops after a few words
+          startListeningRef.current(true);
           addSpeechTimer(() => {
             if (speechRunIdRef.current === runId && synth.speaking) {
               synth.pause();
               synth.resume();
             }
           }, 50);
-          const fallbackMs = Math.min(12000, Math.max(2500, spoken.length * 80));
+          const fallbackMs = Math.min(10000, Math.max(2200, spokenBrowser.length * 65));
           finishTimer = addSpeechTimer(finish, fallbackMs);
         };
 
@@ -449,10 +523,31 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
           if (synth.paused) synth.resume();
           synth.speak(utterance);
         }, 120);
-      });
+      })();
     },
-    [addSpeechTimer, hardCancelSpeech, scheduleResumeListening, clearResumeTimer]
+    [addSpeechTimer, hardCancelSpeech, scheduleResumeListening, scheduleInterruptListening, clearResumeTimer]
   );
+
+  const submitTranscript = useCallback((transcript: string) => {
+    const cleaned = transcript.trim();
+    if (!cleaned || cleaned.length < 2) return false;
+
+    const now = Date.now();
+    if (
+      cleaned === lastProcessedTranscriptRef.current &&
+      now - lastProcessedAtRef.current < 2500
+    ) {
+      return false;
+    }
+
+    lastProcessedTranscriptRef.current = cleaned;
+    lastProcessedAtRef.current = now;
+    handlingTranscriptRef.current = true;
+    pendingTranscriptRef.current = "";
+    isListeningRef.current = false;
+    handleSendRef.current(cleaned);
+    return true;
+  }, []);
 
   const handleSend = useCallback(
     async (text: string) => {
@@ -460,9 +555,11 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
       if (!message) return;
 
       if (isStopCommand(message)) {
-        stopCurrentSpeech(isRudeStopCommand(message), message);
+        stopCurrentSpeech(message);
         return;
       }
+
+      const activeLang = languageModeRef.current;
 
       pauseRecognitionForSpeech();
       clearResumeTimer();
@@ -471,37 +568,46 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
       setMessages((prev) => [...prev, { role: "user", text: message }]);
       orbStateRef.current = "thinking";
       setOrbState("thinking");
-      setMicStatus(`Processing: ${message}`);
+      setMicStatus(micText(activeLang, "processing", message));
 
       try {
-        const response = await sendAICommand(message, itemsRef.current, sessionIdRef.current);
+        const response = await sendAICommand(
+          message,
+          itemsRef.current,
+          sessionIdRef.current,
+          activeLang
+        );
         if (response.action?.type === "stop_speaking") {
-          stopCurrentSpeech(false);
-          if (response.reply) {
-            setMessages((prev) => [...prev, { role: "ai", text: response.reply }]);
-          }
+          stopCurrentSpeech(message);
           return;
         }
         setMessages((prev) => [...prev, { role: "ai", text: response.reply }]);
         if (response.action) onAction(response.action);
-        setMicStatus("Command processed.");
-        if (response.reply) speak(response.reply);
+        setMicStatus(micText(languageModeRef.current, "commandProcessed"));
+        handlingTranscriptRef.current = false;
+        if (response.reply?.trim()) {
+          speak(response.reply);
+        } else if (voiceActiveRef.current) {
+          orbStateRef.current = "listening";
+          setOrbState("listening");
+          scheduleResumeListening(300);
+        }
       } catch {
-        const errorMsg = "Unable to reach the server. Please check the backend.";
+        const errorMsg = BACKEND_ERROR_BY_LANG[languageModeRef.current];
         setMessages((prev) => [...prev, { role: "ai", text: errorMsg }]);
         const nextState = voiceActiveRef.current ? "listening" : "idle";
         orbStateRef.current = nextState;
         setOrbState(nextState);
-        setMicStatus("Backend did not respond.");
+        setMicStatus(micText(languageModeRef.current, "backendError"));
+        handlingTranscriptRef.current = false;
         scheduleResumeListening(1000);
       }
     },
     [onAction, speak, pauseRecognitionForSpeech, clearResumeTimer, stopCurrentSpeech, scheduleResumeListening]
   );
 
-  const handleSendRef = useRef(handleSend);
   handleSendRef.current = handleSend;
-  const speakRef = useRef(speak);
+  submitTranscriptRef.current = submitTranscript;
   speakRef.current = speak;
   const stopCurrentSpeechRef = useRef(stopCurrentSpeech);
   stopCurrentSpeechRef.current = stopCurrentSpeech;
@@ -509,6 +615,11 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
   startListeningRef.current = startListening;
 
   const enableVoice = useCallback(async () => {
+    if (!languageEngagedRef.current) {
+      setMicStatus(micText(languageModeRef.current, "pickLanguageFirst"));
+      return;
+    }
+
     setNeedsMicUnlock(false);
 
     if (!voiceSupported || !recognitionRef.current) {
@@ -536,17 +647,25 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
 
     if (!hasWelcomed) {
       setHasWelcomed(true);
+      const welcome = welcomeForLanguage(languageModeRef.current);
       setMessages((prev) =>
-        prev.some((m) => m.text === WELCOME) ? prev : [...prev, { role: "ai", text: WELCOME }]
+        prev.length <= 1 && prev[0]?.role === "ai"
+          ? [{ role: "ai", text: welcome.text }]
+          : prev.some((m) => m.text === welcome.text)
+            ? prev
+            : [...prev, { role: "ai", text: welcome.text }]
       );
-      setMicStatus("Mic ready. Speak now.");
+      setMicStatus(micText(languageModeRef.current, "micReady"));
       orbStateRef.current = "listening";
       setOrbState("listening");
-      window.setTimeout(() => startListeningRef.current(), 250);
+      suppressClarifyUntilRef.current = Date.now() + 90_000;
+      speakRef.current(welcome.spoken, () => {
+        startListeningRef.current();
+      }, 400);
       return;
     }
 
-    setMicStatus("Mic ready. Speak now.");
+    setMicStatus(micText(languageModeRef.current, "micReady"));
     orbStateRef.current = "listening";
     setOrbState("listening");
     window.setTimeout(() => startListeningRef.current(), 250);
@@ -561,15 +680,18 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
     setNeedsMicUnlock(true);
 
     const recognition = new SpeechRecognition();
-    recognition.lang = "en-US";
+    recognition.lang = recognitionLangFor(languageModeRef.current);
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.maxAlternatives = 1;
 
     recognition.onstart = () => {
       isListeningRef.current = true;
-      if (isSpeakingRef.current) return;
-      setMicStatus("Listening...");
+      if (isSpeakingRef.current) {
+        setMicStatus(micText(languageModeRef.current, "listeningForStop"));
+        return;
+      }
+      setMicStatus(micText(languageModeRef.current, "listening"));
       if (orbStateRef.current !== "thinking" && orbStateRef.current !== "speaking") {
         orbStateRef.current = "listening";
         setOrbState("listening");
@@ -593,7 +715,7 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
           handlingTranscriptRef.current = true;
           pendingTranscriptRef.current = "";
           isListeningRef.current = false;
-          stopCurrentSpeechRef.current(isRudeStopCommand(heard), heard);
+          stopCurrentSpeechRef.current(heard);
           try {
             intentionalAbortRef.current = true;
             recognition.abort();
@@ -608,21 +730,18 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
         lastClarifyPromptAtRef.current = 0;
         pendingTranscriptRef.current = heard;
         setLastHeard(heard);
-        setMicStatus(`Heard: ${heard}`);
+        setMicStatus(micText(languageModeRef.current, "heard", heard));
       }
 
       const transcript = finalTranscript.trim();
       if (!transcript) return;
 
-      handlingTranscriptRef.current = true;
-      pendingTranscriptRef.current = "";
-      isListeningRef.current = false;
       try {
         recognition.stop();
       } catch {
         // ignore
       }
-      handleSendRef.current(transcript);
+      submitTranscriptRef.current(transcript);
     };
 
     recognition.onspeechend = () => {
@@ -638,32 +757,40 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
     recognition.onend = () => {
       isListeningRef.current = false;
       if (!voiceActiveRef.current) return;
-      if (isSpeakingRef.current) {
-        setMicStatus("Listening for stop...");
-        window.setTimeout(() => startListeningRef.current(true), 250);
+
+      // While JARVIS speaks, keep a light interrupt mic loop for "stop" / "chup"
+      if (isSpeakingRef.current && voiceActiveRef.current) {
+        scheduleInterruptListeningRef.current(350);
         return;
       }
-      if (orbStateRef.current === "thinking" || orbStateRef.current === "speaking") return;
+
+      if (isSpeakingRef.current || orbStateRef.current === "speaking") {
+        return;
+      }
+      if (orbStateRef.current === "thinking") return;
 
       const pendingTranscript = pendingTranscriptRef.current.trim();
-      if (pendingTranscript && !handlingTranscriptRef.current) {
-        handlingTranscriptRef.current = true;
+      if (pendingTranscript && !handlingTranscriptRef.current && pendingTranscript.length >= 2) {
         pendingTranscriptRef.current = "";
-        handleSendRef.current(pendingTranscript);
+        submitTranscriptRef.current(pendingTranscript);
+        return;
+      }
+
+      if (Date.now() < suppressClarifyUntilRef.current) {
+        scheduleResumeListeningRef.current(400);
         return;
       }
 
       const now = Date.now();
-      if (now - lastClarifyPromptAtRef.current > 9000) {
+      if (now - lastClarifyPromptAtRef.current > 25_000) {
         lastClarifyPromptAtRef.current = now;
-        setMicStatus("I did not catch that clearly.");
-        speakRef.current("I didn't catch that. Please say the item name again, like add pepperoni pizza.");
-        return;
+        setMicStatus(micText(languageModeRef.current, "notHeard"));
+        // Wait quietly — customer may be reading the menu.
       }
 
       orbStateRef.current = "listening";
       setOrbState("listening");
-      scheduleResumeListeningRef.current(500);
+      scheduleResumeListeningRef.current(800);
     };
 
     recognition.onerror = (event: any) => {
@@ -680,9 +807,7 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
       if (event.error === "aborted") {
         const wasIntentional = intentionalAbortRef.current;
         intentionalAbortRef.current = false;
-        if (isSpeakingRef.current) {
-          setMicStatus("Listening for stop...");
-          window.setTimeout(() => startListeningRef.current(true), 500);
+        if (isSpeakingRef.current || orbStateRef.current === "speaking") {
           return;
         }
         if (wasIntentional) return;
@@ -694,15 +819,20 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
       }
       if (event.error === "no-speech") {
         if (isSpeakingRef.current) {
-          setMicStatus("Listening for stop...");
+          setMicStatus(micText(languageModeRef.current, "listeningForStop"));
           window.setTimeout(() => startListeningRef.current(true), 300);
           return;
         }
+        if (Date.now() < suppressClarifyUntilRef.current) {
+          scheduleResumeListeningRef.current(500);
+          return;
+        }
+
         const now = Date.now();
-        if (now - lastClarifyPromptAtRef.current > 9000) {
+        if (now - lastClarifyPromptAtRef.current > 20_000) {
           lastClarifyPromptAtRef.current = now;
           setMicStatus("I did not hear anything clearly.");
-          speakRef.current("I didn't hear you clearly. Please repeat your order.");
+          scheduleResumeListeningRef.current(500);
           return;
         }
         scheduleResumeListeningRef.current(500);
@@ -723,6 +853,123 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
     };
   }, [clearResumeTimer]);
 
+  useEffect(() => {
+    if (recognitionRef.current) {
+      recognitionRef.current.lang = recognitionLangFor(languageMode);
+    }
+  }, [languageMode]);
+
+  useEffect(() => {
+    if (!voiceActive) return;
+
+    const watchdog = window.setInterval(() => {
+      if (!voiceActiveRef.current) return;
+      if (isSpeakingRef.current || orbStateRef.current === "thinking" || orbStateRef.current === "speaking") return;
+      if (isListeningRef.current) return;
+      startListeningRef.current(false);
+    }, 2500);
+
+    return () => window.clearInterval(watchdog);
+  }, [voiceActive]);
+
+  const changeAvatarGender = useCallback(
+    (gender: AvatarGender) => {
+      if (gender === avatarGenderRef.current) return;
+
+      const wasSpeaking = isSpeakingRef.current;
+      hardCancelSpeech();
+      preferredVoiceRef.current = null;
+
+      setAvatarGender(gender);
+      avatarGenderRef.current = gender;
+      saveStoredAvatarGender(gender);
+
+      if (typeof window !== "undefined" && window.speechSynthesis) {
+        const voices = window.speechSynthesis.getVoices();
+        if (voices.length > 0) {
+          preferredVoiceRef.current = pickBestSpeechVoice(
+            voices,
+            languageModeRef.current,
+            gender
+          );
+        }
+      }
+
+      // If voice was mid-sentence, resume listening with the new voice profile.
+      if (wasSpeaking && voiceActiveRef.current) {
+        orbStateRef.current = "listening";
+        setOrbState("listening");
+        setMicStatus(micText(languageModeRef.current, "waitingSilent"));
+        window.setTimeout(() => startListeningRef.current(), 220);
+      }
+    },
+    [hardCancelSpeech]
+  );
+
+  const changeLanguage = useCallback(
+    (lang: AssistantLanguage) => {
+      const wasEngaged = languageEngagedRef.current;
+      const previousLang = languageModeRef.current;
+      const switchingMidSession = wasEngaged && previousLang !== lang;
+      const firstEngage = !wasEngaged;
+
+      hardCancelSpeech();
+      stopListening(true);
+      clearResumeTimer();
+      preferredVoiceRef.current = null;
+
+      setLanguageMode(lang);
+      languageModeRef.current = lang;
+      languageEngagedRef.current = true;
+      setLanguageEngaged(true);
+      saveStoredLanguage(lang);
+
+      if (recognitionRef.current) {
+        recognitionRef.current.lang = recognitionLangFor(lang);
+      }
+
+      const phrase = switchingMidSession ? LANGUAGE_SWITCH_ACK[lang] : WELCOME_BY_LANG[lang];
+
+      setMessages((prev) => {
+        const onlyHint =
+          prev.length <= 1 &&
+          prev[0]?.role === "ai" &&
+          (prev[0].text === SELECT_LANGUAGE_HINT ||
+            prev[0].text === WELCOME_BY_LANG[previousLang].text);
+        if (onlyHint || firstEngage) {
+          return [{ role: "ai", text: phrase.text }];
+        }
+        return [...prev, { role: "ai", text: phrase.text }];
+      });
+
+      setMicStatus(micText(lang, "languageSelected"));
+      suppressClarifyUntilRef.current = Date.now() + 90_000;
+
+      // Setup overlay: greet after mic unlock, not on silent re-engage from storage
+      if (firstEngage && needsMicUnlock) {
+        setHasWelcomed(false);
+        return;
+      }
+
+      setHasWelcomed(true);
+      speakRef.current(
+        phrase.spoken,
+        () => {
+          if (voiceActiveRef.current) {
+            orbStateRef.current = "listening";
+            setOrbState("listening");
+            startListeningRef.current();
+          } else {
+            orbStateRef.current = "idle";
+            setOrbState("idle");
+          }
+        },
+        400
+      );
+    },
+    [clearResumeTimer, hardCancelSpeech, stopListening, needsMicUnlock]
+  );
+
   const toggleVoice = useCallback(() => {
     if (voiceActive) {
       setVoiceActive(false);
@@ -742,100 +989,134 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
 
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-transparent">
-      {needsMicUnlock && (
-        <button
-          type="button"
-          onClick={enableVoice}
-          className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/90 backdrop-blur-sm"
-        >
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-domino-blue to-domino-red shadow-[0_0_40px_rgba(0,100,145,0.5)]">
-            <Mic className="h-8 w-8 text-white" />
-          </div>
-          <p className="font-[family-name:var(--font-orbitron)] text-sm font-bold tracking-widest text-white">
-            TAP TO ENABLE VOICE
-          </p>
-          <p className="max-w-xs text-center text-xs text-slate-400">
-            Your browser needs permission to use the microphone.
-          </p>
-        </button>
-      )}
+      {/* Header — compact toolbar (z-30 keeps Voice/language menu above the avatar) */}
+      <div className="relative z-30 shrink-0 border-b border-kiosk bg-kiosk-header/95 px-[var(--kiosk-page-x)] py-2 backdrop-blur-md lg:px-4">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-domino-blue/40 to-transparent" />
 
-      {/* Header */}
-      <div className="flex shrink-0 items-start justify-between gap-2 border-b border-domino-blue/20 px-[var(--kiosk-page-x)] py-3 lg:items-center lg:px-5 lg:py-4">
-        <div className="min-w-0">
-          <h2 className="font-[family-name:var(--font-orbitron)] text-base font-bold tracking-[0.15em] text-white sm:text-lg sm:tracking-[0.2em]">
-            JARVIS
-          </h2>
-          <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-domino-blue-light/80 sm:text-[10px] sm:tracking-[0.25em]">
-            AI Order Assistant
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
-          <Activity className="hidden h-4 w-4 text-domino-blue-light/60 sm:block" />
-          <div
-            className={cn(
-              "flex items-center gap-2 rounded-full border px-3 py-1",
-              isLlmEngine
-                ? "border-domino-blue-light/40 bg-domino-blue/20"
-                : "border-emerald-500/30 bg-emerald-500/10"
+        <div className="relative z-10 flex items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate font-[family-name:var(--font-orbitron)] text-xs font-black uppercase leading-none tracking-[0.16em] text-kiosk sm:text-sm">
+              AI Assistant
+            </h2>
+            <p className="mt-0.5 truncate text-[9px] font-semibold uppercase tracking-[0.18em] text-domino-blue sm:text-[10px]">
+              Domino&apos;s voice order
+            </p>
+          </div>
+
+          <div className="relative z-20 flex shrink-0 items-center gap-1.5">
+            {!needsMicUnlock && (
+              <AssistantSettingsMenu
+                avatarGender={avatarGender}
+                languageMode={languageMode}
+                languageEngaged={languageEngaged}
+                onAvatarChange={changeAvatarGender}
+                onLanguageChange={changeLanguage}
+              />
             )}
-          >
-            <span
+
+            <div
+              title={engineLabel[aiEngine]}
               className={cn(
-                "h-2 w-2 animate-pulse rounded-full",
+                "flex h-8 w-8 items-center justify-center rounded-full border shadow-kiosk-sm",
                 isLlmEngine
-                  ? "bg-domino-blue-light shadow-[0_0_8px_rgba(14,165,233,0.8)]"
-                  : "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"
-              )}
-            />
-            <span
-              className={cn(
-                "text-[10px] font-bold uppercase tracking-wider",
-                isLlmEngine ? "text-domino-blue-light" : "text-emerald-400"
+                  ? "border-domino-blue/35 bg-domino-blue/10"
+                  : "border-emerald-500/30 bg-emerald-500/10"
               )}
             >
-              {engineLabel[aiEngine]}
-            </span>
+              <span
+                className={cn(
+                  "h-2 w-2 rounded-full",
+                  isLlmEngine
+                    ? "animate-pulse bg-domino-blue-light shadow-[0_0_8px_rgba(14,165,233,0.85)]"
+                    : "animate-pulse bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]"
+                )}
+              />
+            </div>
           </div>
         </div>
       </div>
 
-      {/* HUD visual — fluid size via CSS vars + ResizeObserver */}
-      <div className="kiosk-jarvis-hud flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-[var(--kiosk-page-x)] py-1">
-        <AIOrb state={orbState} size="large" />
+      {/* Setup gate — solid cover so avatar glow cannot bleed through language picker */}
+      {needsMicUnlock && (
+        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-kiosk-surface-solid px-4 py-6">
+          <AssistantSettingsMenu
+            variant="panel"
+            avatarGender={avatarGender}
+            languageMode={languageMode}
+            languageEngaged={languageEngaged}
+            onAvatarChange={changeAvatarGender}
+            onLanguageChange={changeLanguage}
+          />
+          <button
+            type="button"
+            onClick={enableVoice}
+            disabled={!languageEngaged}
+            className={cn(
+              "relative z-10 flex flex-col items-center gap-3 transition-opacity",
+              !languageEngaged && "cursor-not-allowed opacity-50"
+            )}
+          >
+            <div
+              className={cn(
+                "flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-domino-blue to-domino-red shadow-[0_0_40px_rgba(0,100,145,0.5)]",
+                languageEngaged && "animate-pulse"
+              )}
+            >
+              <Mic className="h-8 w-8 text-white" />
+            </div>
+            <p className="font-[family-name:var(--font-orbitron)] text-sm font-bold tracking-widest text-kiosk">
+              {languageEngaged ? "TAP TO ENABLE VOICE" : "SELECT LANGUAGE FIRST"}
+            </p>
+            <p className="max-w-xs text-center text-xs text-kiosk-muted">
+              {languageEngaged
+                ? "Your browser needs permission to use the microphone."
+                : micText(languageMode, "pickLanguageFirst")}
+            </p>
+          </button>
+        </div>
+      )}
+
+      {/* HUD visual — hidden during setup so nothing bleeds through the language gate */}
+      {!needsMicUnlock && (
+      <div className="kiosk-jarvis-hud relative z-0 flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-[var(--kiosk-page-x)] py-0.5">
+        <AIOrb state={orbState} size="large" gender={avatarGender} />
 
         <motion.p
-          key={STATUS_HEADLINE[orbState]}
+          key={`${languageEngaged}-${languageMode}-${STATUS_HEADLINE_BY_LANG[languageMode][orbState]}`}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mt-2 shrink-0 text-center font-[family-name:var(--font-orbitron)] text-[clamp(0.6875rem,3vw,0.875rem)] font-bold tracking-[0.08em] text-white"
+          className="mt-2 shrink-0 text-center font-[family-name:var(--font-orbitron)] text-[clamp(0.6875rem,3vw,0.875rem)] font-bold tracking-[0.08em] text-kiosk"
         >
-          {STATUS_HEADLINE[orbState]}
+          {!languageEngaged
+            ? "SELECT LANGUAGE · زبان"
+            : STATUS_HEADLINE_BY_LANG[languageMode][orbState]}
         </motion.p>
-        <p className="mt-0.5 shrink-0 text-center text-[clamp(0.625rem,2.8vw,0.75rem)] text-slate-400">
-          {STATUS_SUB[orbState]}
+        <p className="mt-0.5 shrink-0 text-center text-[clamp(0.625rem,2.8vw,0.75rem)] text-kiosk-muted">
+          {!languageEngaged
+            ? "EN · Roman · اردو — phir main usi zuban mein bolunga"
+            : STATUS_SUB_BY_LANG[languageMode][orbState]}
         </p>
         {lastHeard && orbState === "listening" && (
           <p className="mt-1 max-w-[92%] shrink-0 text-center text-[clamp(0.625rem,2.6vw,0.6875rem)] leading-relaxed text-domino-blue-light/80 line-clamp-2">
-            Heard: {lastHeard}
+            {micText(languageMode, "heard", lastHeard)}
           </p>
         )}
-        {micStatus && voiceActive && (
-          <p className="mt-1 max-w-[92%] shrink-0 text-center text-[clamp(0.5625rem,2.4vw,0.625rem)] leading-relaxed text-slate-500 line-clamp-2">
+        {micStatus && (voiceActive || languageEngaged) && (
+          <p className="mt-1 max-w-[92%] shrink-0 text-center text-[clamp(0.5625rem,2.4vw,0.625rem)] leading-relaxed text-kiosk-subtle line-clamp-2">
             {micStatus}
           </p>
         )}
 
         {/* Last AI reply preview */}
         {lastAiMessage && !showChat && (
-          <p className="mt-1.5 max-w-[92%] shrink-0 text-center text-[clamp(0.625rem,2.6vw,0.6875rem)] leading-relaxed text-slate-500 line-clamp-2">
+          <p className="mt-1.5 max-w-[92%] shrink-0 text-center text-[clamp(0.625rem,2.6vw,0.6875rem)] leading-relaxed text-kiosk-muted line-clamp-2">
             {lastAiMessage.text}
           </p>
         )}
 
         {/* Mic controls */}
         <div className="mt-2 flex shrink-0 items-center gap-3 lg:mt-3 lg:gap-4">
-          <div className="hidden items-center gap-2 text-xs text-slate-500 lg:flex">
+          <div className="hidden items-center gap-2 text-xs text-kiosk-muted lg:flex">
             <Activity className="h-3.5 w-3.5 text-domino-blue-light" />
             <span>Speak Now</span>
           </div>
@@ -869,20 +1150,23 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
           <button
             type="button"
             onClick={toggleVoice}
-            className="flex items-center gap-1.5 text-[10px] text-slate-500 hover:text-slate-300 sm:gap-2 sm:text-xs"
+            className="flex items-center gap-1.5 text-[10px] text-kiosk-subtle hover:text-kiosk-muted sm:gap-2 sm:text-xs"
           >
             {voiceActive ? <Square className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> : <MicOff className="h-3 w-3 sm:h-3.5 sm:w-3.5" />}
             <span className="hidden sm:inline">{voiceActive ? "Tap to Stop" : "Enable Voice"}</span>
           </button>
         </div>
       </div>
+      )}
+
+      {needsMicUnlock && <div className="min-h-0 flex-1" aria-hidden />}
 
       {/* Bottom panel */}
-      <div className="shrink-0 border-t border-domino-blue/20">
+      <div className="relative z-20 shrink-0 border-t border-kiosk bg-kiosk-chip/40 backdrop-blur-sm">
         <button
           type="button"
           onClick={() => setShowChat((v) => !v)}
-          className="flex w-full items-center justify-between px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-500 hover:text-slate-300 sm:px-5 sm:py-2.5"
+          className="flex w-full items-center justify-between px-3 py-2 text-xs font-semibold uppercase tracking-wider text-kiosk-subtle hover:text-kiosk-muted sm:px-5 sm:py-2.5"
         >
           <span>Conversation ({messages.length})</span>
           <span>{showChat ? "▲" : "▼"}</span>
@@ -903,8 +1187,8 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
                     className={cn(
                       "max-w-[90%] rounded-xl px-3 py-2 text-xs leading-relaxed",
                       msg.role === "user"
-                        ? "ml-auto bg-domino-blue/30 text-blue-100"
-                        : "mr-auto border border-domino-blue/20 bg-black/40 text-slate-300"
+                        ? "ml-auto bg-domino-blue/25 text-kiosk shadow-kiosk-sm"
+                        : "mr-auto border border-kiosk bg-kiosk-card text-kiosk-muted shadow-kiosk-sm"
                     )}
                   >
                     {msg.text}
@@ -916,23 +1200,23 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
           )}
         </AnimatePresence>
 
-        {/* Quick chips */}
-        <div className="flex gap-2 overflow-x-auto px-3 pb-2 pt-1 scrollbar-hide sm:px-4">
-          {["Show pizzas", "Best sellers", "Checkout"].map((chip) => (
+        {/* Quick chips — hidden on narrow JARVIS column to save space */}
+        <div className="hidden gap-2 overflow-x-auto px-3 pb-2 pt-1 scrollbar-hide sm:px-4 xl:flex">
+          {QUICK_CHIPS[languageMode].map((chip) => (
             <button
-              key={chip}
+              key={chip.label}
               type="button"
-              onClick={() => handleSend(chip)}
-              className="shrink-0 rounded-full border border-domino-blue/30 bg-domino-blue/10 px-3 py-1 text-[11px] font-semibold text-domino-blue-light transition-colors hover:border-domino-red/40 hover:bg-domino-red/10 hover:text-white"
+              onClick={() => handleSend(chip.message)}
+              className="shrink-0 rounded-full border border-kiosk bg-kiosk-chip px-3 py-1 text-[11px] font-semibold text-domino-blue transition-colors hover:border-domino-red/40 hover:bg-domino-red/10 hover:text-domino-red"
             >
-              {chip}
+              {chip.label}
             </button>
           ))}
         </div>
 
         {/* Text input */}
         <form
-          className="flex items-center gap-2 border-t border-domino-blue/15 px-3 py-2.5 sm:px-4 sm:py-3"
+          className="flex items-center gap-2 border-t border-kiosk px-3 py-2.5 sm:px-4 sm:py-3"
           onSubmit={(e) => {
             e.preventDefault();
             handleSend(input);
@@ -943,7 +1227,7 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder='Try: "Order 1 pepperoni pizza"'
-            className="h-9 flex-1 rounded-lg border border-domino-blue/25 bg-black/50 px-3 text-sm text-white placeholder:text-slate-600 focus:border-domino-red/50 focus:outline-none"
+            className="h-9 flex-1 rounded-lg border border-kiosk bg-kiosk-input px-3 text-sm text-kiosk placeholder:text-kiosk-subtle focus:border-domino-red/50 focus:outline-none focus:ring-2 focus:ring-domino-blue/20"
           />
           <Button
             type="submit"

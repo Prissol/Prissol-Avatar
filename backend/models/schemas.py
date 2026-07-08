@@ -32,6 +32,7 @@ class AICommandRequest(BaseModel):
     message: str
     cart: list[CartItem] = []
     session_id: str | None = None
+    language: str | None = None
 
 
 class AICommandResponse(BaseModel):
@@ -39,3 +40,9 @@ class AICommandResponse(BaseModel):
     action: dict | None = None
     source: str = "rules"  # "openai" | "rules"
     memory: dict | None = None
+
+
+class SpeakRequest(BaseModel):
+    text: str
+    language: str | None = None
+    voice_gender: str | None = None  # "girl" | "boy"

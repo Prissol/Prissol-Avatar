@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { CheckCircle2, Home, Receipt } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PoweredByFooter } from "@/components/kiosk/PoweredByFooter";
 import { useCart } from "@/context/CartContext";
 import { formatCurrency } from "@/lib/utils";
 
@@ -30,7 +31,8 @@ export default function ConfirmationPage() {
   const orderNumber = Math.floor(1000 + Math.random() * 9000);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-domino-bg p-4 sm:p-8">
+    <div className="flex min-h-screen flex-col bg-kiosk-shell">
+      <div className="flex flex-1 flex-col items-center justify-center p-4 sm:p-8">
       <motion.div
         initial={{ opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -102,6 +104,8 @@ export default function ConfirmationPage() {
           Start New Order
         </Button>
       </motion.div>
+      </div>
+      <PoweredByFooter />
     </div>
   );
 }
