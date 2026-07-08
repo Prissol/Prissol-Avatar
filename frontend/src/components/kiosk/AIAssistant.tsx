@@ -1076,46 +1076,49 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
         </div>
       )}
 
-      {/* HUD visual — hidden during setup so nothing bleeds through the language gate */}
+      {/* HUD visual — avatar + status only; speak controls stay pinned below */}
       {!needsMicUnlock && (
-      <div className="kiosk-jarvis-hud relative z-0 flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-[var(--kiosk-page-x)] py-0.5">
-        <AIOrb state={orbState} size="large" gender={avatarGender} />
+        <div className="kiosk-jarvis-hud relative z-0 flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-[var(--kiosk-page-x)] py-0.5">
+          <AIOrb state={orbState} size="large" gender={avatarGender} />
 
-        <motion.p
-          key={`${languageEngaged}-${languageMode}-${STATUS_HEADLINE_BY_LANG[languageMode][orbState]}`}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mt-2 shrink-0 text-center font-[family-name:var(--font-orbitron)] text-[clamp(0.6875rem,3vw,0.875rem)] font-bold tracking-[0.08em] text-kiosk"
-        >
-          {!languageEngaged
-            ? "SELECT LANGUAGE · زبان"
-            : STATUS_HEADLINE_BY_LANG[languageMode][orbState]}
-        </motion.p>
-        <p className="mt-0.5 shrink-0 text-center text-[clamp(0.625rem,2.8vw,0.75rem)] text-kiosk-muted">
-          {!languageEngaged
-            ? "EN · Roman · اردو — phir main usi zuban mein bolunga"
-            : STATUS_SUB_BY_LANG[languageMode][orbState]}
-        </p>
-        {lastHeard && orbState === "listening" && (
-          <p className="mt-1 max-w-[92%] shrink-0 text-center text-[clamp(0.625rem,2.6vw,0.6875rem)] leading-relaxed text-domino-blue-light/80 line-clamp-2">
-            {micText(languageMode, "heard", lastHeard)}
+          <motion.p
+            key={`${languageEngaged}-${languageMode}-${STATUS_HEADLINE_BY_LANG[languageMode][orbState]}`}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mt-1.5 shrink-0 text-center font-[family-name:var(--font-orbitron)] text-[clamp(0.6875rem,3vw,0.875rem)] font-bold tracking-[0.08em] text-kiosk"
+          >
+            {!languageEngaged
+              ? "SELECT LANGUAGE · زبان"
+              : STATUS_HEADLINE_BY_LANG[languageMode][orbState]}
+          </motion.p>
+          <p className="mt-0.5 shrink-0 text-center text-[clamp(0.625rem,2.8vw,0.75rem)] text-kiosk-muted line-clamp-1">
+            {!languageEngaged
+              ? "EN · Roman · اردو — phir main usi zuban mein bolunga"
+              : STATUS_SUB_BY_LANG[languageMode][orbState]}
           </p>
-        )}
-        {micStatus && (voiceActive || languageEngaged) && (
-          <p className="mt-1 max-w-[92%] shrink-0 text-center text-[clamp(0.5625rem,2.4vw,0.625rem)] leading-relaxed text-kiosk-subtle line-clamp-2">
-            {micStatus}
-          </p>
-        )}
+          {lastHeard && orbState === "listening" && (
+            <p className="mt-1 max-w-[92%] shrink-0 text-center text-[clamp(0.625rem,2.6vw,0.6875rem)] leading-relaxed text-domino-blue-light/80 line-clamp-1">
+              {micText(languageMode, "heard", lastHeard)}
+            </p>
+          )}
+          {micStatus && (voiceActive || languageEngaged) && (
+            <p className="mt-0.5 max-w-[92%] shrink-0 text-center text-[clamp(0.5625rem,2.4vw,0.625rem)] leading-relaxed text-kiosk-subtle line-clamp-1">
+              {micStatus}
+            </p>
+          )}
+          {lastAiMessage && !showChat && (
+            <p className="mt-1 max-w-[92%] shrink-0 text-center text-[clamp(0.625rem,2.6vw,0.6875rem)] leading-relaxed text-kiosk-muted line-clamp-2">
+              {lastAiMessage.text}
+            </p>
+          )}
+        </div>
+      )}
 
-        {/* Last AI reply preview */}
-        {lastAiMessage && !showChat && (
-          <p className="mt-1.5 max-w-[92%] shrink-0 text-center text-[clamp(0.625rem,2.6vw,0.6875rem)] leading-relaxed text-kiosk-muted line-clamp-2">
-            {lastAiMessage.text}
-          </p>
-        )}
+      {needsMicUnlock && <div className="min-h-0 flex-1" aria-hidden />}
 
-        {/* Mic controls */}
-        <div className="mt-2 flex shrink-0 items-center gap-3 lg:mt-3 lg:gap-4">
+      {/* Speak bar — always visible; never covered by conversation growth */}
+      {!needsMicUnlock && (
+        <div className="kiosk-speak-bar relative z-20 flex shrink-0 items-center justify-center gap-3 border-t border-kiosk bg-kiosk-surface/70 px-[var(--kiosk-page-x)] py-2 backdrop-blur-sm sm:gap-4 sm:py-2.5">
           <div className="hidden items-center gap-2 text-xs text-kiosk-muted lg:flex">
             <Activity className="h-3.5 w-3.5 text-domino-blue-light" />
             <span>Speak Now</span>
@@ -1136,6 +1139,7 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
                 ? "bg-gradient-to-br from-domino-red to-domino-red-dark shadow-[0_0_30px_rgba(227,24,55,0.6)]"
                 : "bg-gradient-to-br from-domino-blue to-domino-blue-dark shadow-[0_0_30px_rgba(0,100,145,0.5)]"
             )}
+            aria-label={orbState === "listening" ? "Stop listening" : "Start listening"}
           >
             {orbState === "listening" ? (
               <Square className="h-6 w-6 fill-white text-white" />
@@ -1152,40 +1156,42 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
             onClick={toggleVoice}
             className="flex items-center gap-1.5 text-[10px] text-kiosk-subtle hover:text-kiosk-muted sm:gap-2 sm:text-xs"
           >
-            {voiceActive ? <Square className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> : <MicOff className="h-3 w-3 sm:h-3.5 sm:w-3.5" />}
+            {voiceActive ? (
+              <Square className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+            ) : (
+              <MicOff className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+            )}
             <span className="hidden sm:inline">{voiceActive ? "Tap to Stop" : "Enable Voice"}</span>
           </button>
         </div>
-      </div>
       )}
 
-      {needsMicUnlock && <div className="min-h-0 flex-1" aria-hidden />}
-
-      {/* Bottom panel */}
-      <div className="relative z-20 shrink-0 border-t border-kiosk bg-kiosk-chip/40 backdrop-blur-sm">
+      {/* Bottom panel — conversation scrolls inside a capped area so speak bar stays visible */}
+      <div className="relative z-20 flex min-h-0 max-h-[min(42vh,18rem)] shrink-0 flex-col border-t border-kiosk bg-kiosk-chip/40 backdrop-blur-sm sm:max-h-[min(46vh,20rem)] lg:max-h-[min(48vh,22rem)]">
         <button
           type="button"
           onClick={() => setShowChat((v) => !v)}
-          className="flex w-full items-center justify-between px-3 py-2 text-xs font-semibold uppercase tracking-wider text-kiosk-subtle hover:text-kiosk-muted sm:px-5 sm:py-2.5"
+          className="flex w-full shrink-0 items-center justify-between px-3 py-2 text-xs font-semibold uppercase tracking-wider text-kiosk-subtle hover:text-kiosk-muted sm:px-5 sm:py-2.5"
         >
           <span>Conversation ({messages.length})</span>
           <span>{showChat ? "▲" : "▼"}</span>
         </button>
 
-        <AnimatePresence>
+        <AnimatePresence initial={false}>
           {showChat && (
             <motion.div
               initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 120, opacity: 1 }}
+              animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              className="overflow-hidden max-sm:h-[100px]"
+              transition={{ duration: 0.2 }}
+              className="min-h-0 overflow-hidden"
             >
-              <div className="h-[120px] space-y-2 overflow-y-auto px-3 pb-2 scrollbar-hide max-sm:h-[100px] sm:px-4">
+              <div className="kiosk-chat-scroll space-y-2 overflow-y-auto px-3 pb-2 scrollbar-hide sm:px-4">
                 {messages.map((msg, i) => (
                   <div
                     key={i}
                     className={cn(
-                      "max-w-[90%] rounded-xl px-3 py-2 text-xs leading-relaxed",
+                      "max-w-[90%] break-words rounded-xl px-3 py-2 text-xs leading-relaxed",
                       msg.role === "user"
                         ? "ml-auto bg-domino-blue/25 text-kiosk shadow-kiosk-sm"
                         : "mr-auto border border-kiosk bg-kiosk-card text-kiosk-muted shadow-kiosk-sm"
@@ -1200,8 +1206,8 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
           )}
         </AnimatePresence>
 
-        {/* Quick chips — hidden on narrow JARVIS column to save space */}
-        <div className="hidden gap-2 overflow-x-auto px-3 pb-2 pt-1 scrollbar-hide sm:px-4 xl:flex">
+        {/* Quick chips — scroll horizontally on all sizes */}
+        <div className="flex shrink-0 gap-2 overflow-x-auto px-3 pb-2 pt-1 scrollbar-hide sm:px-4">
           {QUICK_CHIPS[languageMode].map((chip) => (
             <button
               key={chip.label}
@@ -1216,7 +1222,7 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
 
         {/* Text input */}
         <form
-          className="flex items-center gap-2 border-t border-kiosk px-3 py-2.5 sm:px-4 sm:py-3"
+          className="flex shrink-0 items-center gap-2 border-t border-kiosk px-3 py-2.5 sm:px-4 sm:py-3"
           onSubmit={(e) => {
             e.preventDefault();
             handleSend(input);
@@ -1227,7 +1233,7 @@ export function AIAssistant({ onAction }: AIAssistantProps) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder='Try: "Order 1 pepperoni pizza"'
-            className="h-9 flex-1 rounded-lg border border-kiosk bg-kiosk-input px-3 text-sm text-kiosk placeholder:text-kiosk-subtle focus:border-domino-red/50 focus:outline-none focus:ring-2 focus:ring-domino-blue/20"
+            className="h-9 min-w-0 flex-1 rounded-lg border border-kiosk bg-kiosk-input px-3 text-sm text-kiosk placeholder:text-kiosk-subtle focus:border-domino-red/50 focus:outline-none focus:ring-2 focus:ring-domino-blue/20"
           />
           <Button
             type="submit"

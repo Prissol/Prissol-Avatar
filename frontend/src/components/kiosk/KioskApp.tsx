@@ -218,7 +218,7 @@ export function KioskApp() {
     <div className="kiosk-shell jarvis-grid flex h-[100dvh] flex-col overflow-hidden bg-kiosk-shell">
       <Header onCartClick={isCompact ? () => setMobileTab("cart") : undefined} />
 
-      <main className="mx-auto grid h-full min-h-0 w-full max-w-[1800px] flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,1fr)_360px_minmax(0,300px)]">
+      <main className="mx-auto grid h-full min-h-0 w-full max-w-[1800px] flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,1.1fr)_minmax(280px,380px)_minmax(240px,300px)]">
         {/* LEFT — Menu */}
         <section
           ref={menuRef}

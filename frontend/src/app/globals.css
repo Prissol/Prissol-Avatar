@@ -11,41 +11,8 @@
   --domino-blue-glow: rgba(0, 100, 145, 0.5);
 }
 
-/* ─── Dark theme (default) ───────────────────────────────────────────────── */
+/* ─── Light theme (default) ──────────────────────────────────────────────── */
 :root,
-[data-theme="dark"] {
-  color-scheme: dark;
-  --kiosk-bg: #050508;
-  --kiosk-bg-gradient:
-    radial-gradient(ellipse 90% 55% at 15% -5%, rgba(0, 100, 145, 0.18), transparent 55%),
-    radial-gradient(ellipse 70% 45% at 95% 5%, rgba(227, 24, 55, 0.12), transparent 50%),
-    #050508;
-  --kiosk-surface: rgba(10, 10, 18, 0.88);
-  --kiosk-surface-solid: #0a0a12;
-  --kiosk-header: rgba(5, 5, 8, 0.82);
-  --kiosk-footer: rgba(5, 5, 8, 0.88);
-  --kiosk-nav: rgba(5, 5, 8, 0.94);
-  --kiosk-glass: rgba(0, 0, 0, 0.45);
-  --kiosk-chip: rgba(0, 0, 0, 0.38);
-  --kiosk-card: rgba(255, 255, 255, 0.03);
-  --kiosk-input: rgba(0, 0, 0, 0.5);
-  --kiosk-row-hover: rgba(0, 100, 145, 0.1);
-  --kiosk-text: #f8fafc;
-  --kiosk-text-muted: #94a3b8;
-  --kiosk-text-subtle: #64748b;
-  --kiosk-border: rgba(0, 100, 145, 0.22);
-  --kiosk-border-strong: rgba(0, 100, 145, 0.38);
-  --kiosk-grid: rgba(0, 100, 145, 0.05);
-  --kiosk-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
-  --kiosk-shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.35);
-  --kiosk-glow-blue: rgba(14, 165, 233, 0.55);
-  --kiosk-glow-red: rgba(227, 24, 55, 0.55);
-  --kiosk-logo-filter: brightness(1.15);
-  --background: var(--kiosk-bg);
-  --foreground: var(--kiosk-text);
-}
-
-/* ─── Light theme ────────────────────────────────────────────────────────── */
 [data-theme="light"] {
   color-scheme: light;
   --kiosk-bg: #eef3f9;
@@ -74,6 +41,39 @@
   --kiosk-glow-blue: rgba(0, 100, 145, 0.35);
   --kiosk-glow-red: rgba(227, 24, 55, 0.35);
   --kiosk-logo-filter: none;
+  --background: var(--kiosk-bg);
+  --foreground: var(--kiosk-text);
+}
+
+/* ─── Dark theme ─────────────────────────────────────────────────────────── */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --kiosk-bg: #050508;
+  --kiosk-bg-gradient:
+    radial-gradient(ellipse 90% 55% at 15% -5%, rgba(0, 100, 145, 0.18), transparent 55%),
+    radial-gradient(ellipse 70% 45% at 95% 5%, rgba(227, 24, 55, 0.12), transparent 50%),
+    #050508;
+  --kiosk-surface: rgba(10, 10, 18, 0.88);
+  --kiosk-surface-solid: #0a0a12;
+  --kiosk-header: rgba(5, 5, 8, 0.82);
+  --kiosk-footer: rgba(5, 5, 8, 0.88);
+  --kiosk-nav: rgba(5, 5, 8, 0.94);
+  --kiosk-glass: rgba(0, 0, 0, 0.45);
+  --kiosk-chip: rgba(0, 0, 0, 0.38);
+  --kiosk-card: rgba(255, 255, 255, 0.03);
+  --kiosk-input: rgba(0, 0, 0, 0.5);
+  --kiosk-row-hover: rgba(0, 100, 145, 0.1);
+  --kiosk-text: #f8fafc;
+  --kiosk-text-muted: #94a3b8;
+  --kiosk-text-subtle: #64748b;
+  --kiosk-border: rgba(0, 100, 145, 0.22);
+  --kiosk-border-strong: rgba(0, 100, 145, 0.38);
+  --kiosk-grid: rgba(0, 100, 145, 0.05);
+  --kiosk-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  --kiosk-shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --kiosk-glow-blue: rgba(14, 165, 233, 0.55);
+  --kiosk-glow-red: rgba(227, 24, 55, 0.55);
+  --kiosk-logo-filter: brightness(1.15);
   --background: var(--kiosk-bg);
   --foreground: var(--kiosk-text);
 }
@@ -288,22 +288,22 @@ body {
 
 @media (min-width: 1024px) {
   :root {
-    /* Keep avatar smaller than the 360px JARVIS column so it never covers header menus */
-    --kiosk-orb-size: clamp(9.5rem, 18vh, 12.5rem);
+    /* Keep avatar smaller than the JARVIS column so speak controls stay visible */
+    --kiosk-orb-size: clamp(7.5rem, 16vh, 11rem);
     --kiosk-header-height: 4.5rem;
   }
 }
 
 @media (max-width: 374px) {
   :root {
-    --kiosk-orb-size: clamp(6.5rem, 38vw, 9rem);
+    --kiosk-orb-size: clamp(5.5rem, 32vw, 7.5rem);
     --kiosk-page-x: 0.625rem;
   }
 }
 
 @media (max-height: 32rem) and (max-width: 1023px) {
   :root {
-    --kiosk-orb-size: clamp(5rem, 22vmin, 7.5rem);
+    --kiosk-orb-size: clamp(4.25rem, 18vmin, 6.5rem);
   }
 }
 
@@ -322,15 +322,36 @@ body {
 }
 
 .kiosk-jarvis-hud {
-  max-height: min(42vh, 22rem);
+  /* Avatar zone can shrink, but never steal space from speak controls below */
+  min-height: 0;
+  max-height: none;
+}
+
+.kiosk-speak-bar {
+  flex-shrink: 0;
+}
+
+.kiosk-chat-scroll {
+  max-height: min(26vh, 11rem);
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 640px) {
+  .kiosk-chat-scroll {
+    max-height: min(28vh, 13rem);
+  }
 }
 
 @media (min-width: 1024px) {
-  .kiosk-jarvis-hud { max-height: none; }
+  .kiosk-chat-scroll {
+    max-height: min(32vh, 15rem);
+  }
 }
 
-@media (max-height: 32rem) and (max-width: 1023px) {
-  .kiosk-jarvis-hud { max-height: min(36vh, 10rem); }
+@media (max-height: 32rem) {
+  .kiosk-chat-scroll {
+    max-height: min(20vh, 7.5rem);
+  }
 }
 
 .kiosk-touch {

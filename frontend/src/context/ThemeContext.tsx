@@ -12,7 +12,7 @@ import {
 
 export type KioskTheme = "dark" | "light";
 
-const STORAGE_KEY = "kiosk-theme";
+const STORAGE_KEY = "kiosk-theme-v2";
 
 type ThemeContextValue = {
   theme: KioskTheme;
@@ -28,11 +28,11 @@ function applyTheme(theme: KioskTheme) {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<KioskTheme>("dark");
+  const [theme, setThemeState] = useState<KioskTheme>("light");
 
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
-    const initial: KioskTheme = saved === "light" || saved === "dark" ? saved : "dark";
+    const initial: KioskTheme = saved === "light" || saved === "dark" ? saved : "light";
     setThemeState(initial);
     applyTheme(initial);
   }, []);
